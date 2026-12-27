@@ -37,8 +37,10 @@ if (report.recommendation) {
 console.log(`Job state  ${report.jobState}\n\nChecks`);
 for (const c of report.checks) console.log(`  ${c.pass ? 'PASS' : 'FAIL'}  ${c.label}: ${show(c.actual)}${c.pass ? '' : ` (expected ${show(c.expected)})`}`);
 
+// A changed rule gets its own file, so it never overwrites the normal evidence.
+const name = `${id}${penalty === undefined ? '' : `-penalty-${penalty}`}.json`;
 const folder = new URL('../evidence/', import.meta.url);
 await mkdir(folder, { recursive: true });
-await writeFile(new URL(`${id}.json`, folder), `${JSON.stringify({ generatedAt: new Date().toISOString(), report, ...network.snapshot() }, null, 2)}\n`);
-console.log(`\n${report.passed ? 'All checks passed.' : 'SOME CHECKS FAILED.'} Evidence: evidence/${id}.json\n`);
+await writeFile(new URL(name, folder), `${JSON.stringify({ generatedAt: new Date().toISOString(), report, ...network.snapshot() }, null, 2)}\n`);
+console.log(`\n${report.passed ? 'All checks passed.' : 'SOME CHECKS FAILED.'} Evidence: evidence/${name}\n`);
 process.exitCode = report.passed ? 0 : 1;

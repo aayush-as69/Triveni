@@ -30,6 +30,20 @@ export function buildCase(inputs = {}) {
   };
 }
 
+/** The editable inputs behind a set of records. The reverse of buildCase. */
+export function inputsFrom({ order, invoice, receipt, inspection }) {
+  return {
+    orderedUnits: order.units,
+    orderPricePaise: order.unitPricePaise,
+    billedUnits: invoice.units,
+    invoicePricePaise: invoice.unitPricePaise,
+    deliveredUnits: receipt ? receipt.deliveredUnits : SAMPLE_INPUTS.deliveredUnits,
+    damagedUnits: inspection ? inspection.damagedUnits : SAMPLE_INPUTS.damagedUnits,
+    receiptMissing: !receipt,
+    inspectionMissing: !inspection,
+  };
+}
+
 const problem = (code, message, ...refs) => ({ code, message, refs });
 const wholeNumber = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 
@@ -95,15 +109,29 @@ export function assessCase({ order, invoice, receipt, inspection }) {
     missingPaise: missingUnits * price,
     damagedPaise: damagedUnits * price,
     refs: [order.id, invoice.id, receipt.id, inspection.id],
+    fields: [`${receipt.id}.deliveredUnits`, `${inspection.id}.damagedUnits`],
   };
 }
 
-/** Compares a worker's claim with an "ok" assessment. */
-export function claimMatches(claim, truth) {
-  const [, , receiptId, inspectionId] = truth.refs;
+const sameList = (a, b) => a.length === b.length && a.every((item, i) => item === b[i]);
+
+/** Units, amount and cited records must all match an "ok" assessment. */
+function claimMatches(claim, truth) {
   return claim.acceptedUnits === truth.eligibleUnits
     && claim.eligiblePaise === truth.eligiblePaise
-    && claim.refs.length === 2 && claim.refs[0] === receiptId && claim.refs[1] === inspectionId;
+    && sameList(claim.refs, truth.refs.slice(2));
+}
+
+/**
+ * Was the worker right, and was the reviewer right about the worker? The
+ * reviewer must get every detail right, not only the final amount.
+ */
+export function judge(claim, verdict, truth) {
+  const workOk = claimMatches(claim, truth);
+  const reviewOk = verdict.result === (workOk ? 'supported' : 'discrepancy')
+    && claimMatches(verdict.expected, truth)
+    && sameList(verdict.refs, truth.fields);
+  return { workOk, reviewOk };
 }
 
 export function rupees(paise) {

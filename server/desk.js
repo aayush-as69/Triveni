@@ -1,12 +1,20 @@
-// The one piece of server state: the current network plus finished exercise
-// reports. Browser input is reduced to known fields before it reaches the engine.
+// The one piece of server state: the network on screen, plus the latest attempt
+// of each exercise. Browser input is checked here before it reaches the engine.
+import { randomUUID } from 'node:crypto';
 import { buildCase, SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 import { Network } from '../engine/network.js';
 import { prepareScenario, SCENARIOS } from '../engine/scenarios.js';
 
 const EXERCISES = Object.entries(SCENARIOS).filter(([id]) => id !== 'clean').map(([id, s]) => ({ id, title: s.title, tried: s.tried }));
+const HIREABLE = ['worker', 'reviewer'];
 
-export class InputError extends Error {}
+/** An error the person may read, with the HTTP status that fits it. */
+export class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export class Desk {
   constructor({ pace = 350 } = {}) {
@@ -14,79 +22,129 @@ export class Desk {
     this.reset();
   }
 
+  /** A new network with new keys. Nothing from before the reset survives. */
   reset() {
-    this.network?.job?.stop();
+    this.stop();
     this.network = new Network({ pace: this.pace });
-    this.exercise = null;
-    this.reports = {};
+    this.attempt = null; // the exercise on screen, if there is one
+    this.attempts = {}; // the latest attempt of each exercise
   }
 
   get busy() {
-    return Boolean(this.network.job?.active || this.exercise?.running);
+    return Boolean(this.network.job?.active || this.attempt?.status === 'running');
   }
 
-  startJob({ request, inputs = {}, stepMode }) {
+  startJob({ request, inputs = SAMPLE_INPUTS, stepMode = false }) {
     this.assertIdle();
-    if (typeof request !== 'string' || request.length > 300) throw new InputError('The request must be text of up to 300 characters.');
-    this.exercise = null;
-    this.network.startJob({ request, records: buildCase(cleanInputs(inputs)), stepMode: stepMode === true });
+    if (typeof request !== 'string' || request.length > 300) throw new RequestError(400, 'The request must be text of up to 300 characters.');
+    if (typeof stepMode !== 'boolean') throw new RequestError(400, 'stepMode must be true or false.');
+    checkInputs(inputs);
+    this.attempt = null;
+    this.network.startJob({ request, records: buildCase(inputs), stepMode });
   }
 
-  /** Each exercise runs in its own fresh network, which then stays open to inspect. */
-  startExercise(id) {
+  /**
+   * Each attempt has its own ID and its own fresh network, which then stays open
+   * to inspect. Starting again replaces the earlier attempt, so an old pass can
+   * never stand in for a new run.
+   */
+  startExercise({ id }) {
     this.assertIdle();
-    if (!EXERCISES.some((e) => e.id === id)) throw new InputError('Unknown exercise.');
+    if (!EXERCISES.some((e) => e.id === id)) throw new RequestError(400, 'Unknown exercise.');
     const { network, run } = prepareScenario(id, { pace: this.pace });
-    const exercise = { id, running: true };
+    const attempt = { runId: randomUUID().slice(0, 8), id, status: 'running', report: null, network, abort: new AbortController() };
     this.network = network;
-    this.exercise = exercise;
-    run().then((report) => {
-      if (this.exercise === exercise && !report.stopped) this.reports[id] = report;
-    }).catch((error) => {
-      exercise.error = error.message;
-    }).finally(() => {
-      exercise.running = false;
+    this.attempt = attempt;
+    this.attempts[id] = attempt;
+    const settle = (status, report = null) => {
+      if (attempt.status === 'running') Object.assign(attempt, { status, report });
+    };
+    run(attempt.abort.signal).then((report) => settle('finished', report), (error) => {
+      console.error('An exercise failed:', error);
+      settle('failed');
     });
   }
 
+  /** Stops whatever is running. Never refused, because stopping is the safe direction. */
   stop() {
-    return this.network.job?.stop() ?? false;
+    const { network, attempt } = this;
+    const exercise = attempt?.status === 'running';
+    if (exercise) {
+      attempt.status = 'stopped';
+      attempt.abort.abort();
+    }
+    const jobStopped = network?.job?.stop();
+    if (exercise && !jobStopped) network.emit({ kind: 'final', actor: 'You', actorId: null, action: 'Stopped the exercise', reason: 'Nothing more will be sent.', tone: 'blocked' });
   }
 
-  setAvailable(id, available) {
+  /** Releases one handover, and only the exact one the person was shown. */
+  proceed({ pendingId }) {
+    const { job } = this.network;
+    if (!job?.pending || job.pending.id !== pendingId) throw new RequestError(409, 'That handover is no longer waiting.');
+    job.proceed();
+  }
+
+  setAvailable({ id, available }) {
     this.assertIdle();
-    if (!this.network.registry.get(id) || typeof available !== 'boolean') throw new InputError('Unknown agent or setting.');
+    const agent = this.network.registry.get(id);
+    if (!HIREABLE.includes(agent?.role) || typeof available !== 'boolean') throw new RequestError(400, 'Only workers and reviewers can be switched on or off.');
     this.network.registry.setAvailable(id, available);
   }
 
   assertIdle() {
-    if (this.busy) throw new InputError('Something is already running. Stop it first.');
+    if (this.busy) throw new RequestError(409, 'Something is already running. Stop it first.');
   }
 
-  /** `since` is a sequence cursor, valid only for the network it came from. */
+  /**
+   * What the page needs: the current job, its selections, and the events after
+   * `since`, a sequence cursor that is valid only for the network it came from.
+   * Its size does not grow with the number of past jobs.
+   */
   state({ networkId, since = 0 } = {}) {
-    const { events, ...snapshot } = this.network.snapshot();
-    const cursor = networkId === this.network.id ? since : 0;
+    const { network, attempt } = this;
+    const { job } = network;
     return {
-      ...snapshot,
-      events: events.slice(cursor),
-      job: snapshot.jobs.at(-1) ?? null,
+      networkId: network.id,
+      agents: network.agents().map((agent) => ({ ...agent, ...this.trustSummary(agent.id) })),
+      events: network.events.slice(networkId === network.id ? since : 0),
+      job: job?.view() ?? null,
+      selections: network.selections.filter((s) => s.jobId === job?.id),
       busy: this.busy,
-      exercise: this.exercise,
+      exercise: attempt && { id: attempt.id, status: attempt.status },
       exercises: EXERCISES,
-      reports: this.reports,
+      attempts: Object.fromEntries(Object.values(this.attempts).map(({ runId, id, status, report }) => [id, { runId, status, report }])),
       defaults: { inputs: SAMPLE_INPUTS, request: SAMPLE_REQUEST },
+    };
+  }
+
+  trustSummary(agentId) {
+    const entries = this.network.ledger.entries(agentId);
+    const checked = entries.filter((e) => e.source === 'verified');
+    return { seeded: entries.length - checked.length, checked: checked.length, lastChecked: checked.at(-1) ?? null };
+  }
+
+  /** The download: every attempt names the network it ran in, and all of those are included. */
+  evidence() {
+    const attempts = Object.values(this.attempts);
+    const networks = new Set([this.network, ...attempts.map((a) => a.network)]);
+    return {
+      format: 2,
+      exportedAt: new Date().toISOString(),
+      currentNetworkId: this.network.id,
+      attempts: attempts.map(({ runId, id, status, report, network }) => ({ runId, id, status, networkId: network.id, report })),
+      networks: [...networks].map((network) => network.snapshot()),
     };
   }
 }
 
-function cleanInputs(raw) {
-  const clean = {};
+/** All fields or none, each of the right type. Nothing is guessed or filled in. */
+function checkInputs(inputs) {
+  if (inputs === null || typeof inputs !== 'object' || Array.isArray(inputs)) throw new RequestError(400, 'inputs must be an object.');
+  if (Object.keys(inputs).some((key) => !Object.hasOwn(SAMPLE_INPUTS, key))) throw new RequestError(400, 'inputs has a field this desk does not know.');
   for (const [key, sample] of Object.entries(SAMPLE_INPUTS)) {
-    if (!(key in raw)) continue;
-    const value = raw[key];
-    if (typeof sample === 'boolean') clean[key] = value === true;
-    else clean[key] = typeof value === 'number' ? value : null; // null becomes "Needs review", not zero
+    const value = inputs[key];
+    if (typeof sample === 'boolean' && typeof value !== 'boolean') throw new RequestError(400, `${key} must be true or false.`);
+    // An unreadable count arrives as null and becomes "Needs review", not zero.
+    if (typeof sample === 'number' && value !== null && typeof value !== 'number') throw new RequestError(400, `${key} must be a number, or null if it cannot be read.`);
   }
-  return clean;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assessCase, buildCase, rupees } from '../engine/case.js';
+import { assessCase, buildCase, inputsFrom, judge, rupees, SAMPLE_INPUTS } from '../engine/case.js';
 
 const split = (inputs) => {
   const r = assessCase(buildCase(inputs));
@@ -58,6 +58,30 @@ test('invalid units, prices, currency, item and source links need review', () =>
   assert.equal(firstProblem({}, (r) => { r.invoice.orderId = 'PO-999'; }), 'bad_link');
   assert.equal(firstProblem({}, (r) => { r.inspection.receiptId = 'GR-999'; }), 'bad_link');
   assert.equal(firstProblem({}, (r) => { r.order.id = 'nope'; }), 'bad_id');
+});
+
+test('inputs can be read back from the records they made', () => {
+  for (const change of [{}, { deliveredUnits: 9 }, { deliveredUnits: null }, { invoicePricePaise: 80_050 }, { receiptMissing: true }, { inspectionMissing: true }]) {
+    const inputs = { ...SAMPLE_INPUTS, ...change };
+    assert.deepEqual(inputsFrom(buildCase(inputs)), inputs);
+  }
+});
+
+test('the server judges the worker and every detail of the review', () => {
+  const truth = assessCase(buildCase());
+  const right = { acceptedUnits: 7, eligiblePaise: 560_000, refs: ['GR-104', 'QC-104'] };
+  const wrong = { ...right, acceptedUnits: 10, eligiblePaise: 800_000 };
+  const verdict = { result: 'supported', expected: right, refs: ['GR-104.deliveredUnits', 'QC-104.damagedUnits'] };
+  assert.deepEqual(judge(right, verdict, truth), { workOk: true, reviewOk: true });
+  assert.deepEqual(judge(wrong, { ...verdict, result: 'discrepancy' }, truth), { workOk: false, reviewOk: true });
+  assert.deepEqual(judge(wrong, verdict, truth), { workOk: false, reviewOk: false });
+  const slips = [
+    { expected: { ...right, acceptedUnits: 8 } }, { expected: { ...right, eligiblePaise: 1 } },
+    { expected: { ...right, refs: [] } }, { expected: { ...right, refs: ['QC-104', 'GR-104'] } },
+    { refs: ['PO-104.units'] }, { result: 'discrepancy' }, { result: 'unverifiable' },
+  ];
+  for (const slip of slips) assert.equal(judge(right, { ...verdict, ...slip }, truth).reviewOk, false, JSON.stringify(slip));
+  assert.equal(judge({ ...right, refs: ['PO-104', 'QC-104'] }, verdict, truth).workOk, false, 'wrong sources are wrong work');
 });
 
 test('rupees are formatted for India', () => {

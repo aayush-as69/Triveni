@@ -1,26 +1,29 @@
 export function Exercises({ desk, onRun }) {
-  const { exercises, reports, exercise, busy } = desk;
+  const { exercises, attempts, busy } = desk;
   return (
     <section className="exercises" aria-labelledby="exercises-title">
       <h2 id="exercises-title">Attack the network</h2>
       <p>Each attack starts a fresh network with one bad agent added. It passes through the same checks as an honest job.</p>
       <div className="columns three">
-        {exercises.map(({ id, title, tried }) => {
-          const report = reports[id];
-          const running = exercise?.id === id && exercise.running;
-          return (
-            <article key={id}>
-              <h3>{title}</h3>
-              <p>{tried}</p>
-              <button type="button" disabled={busy} onClick={() => onRun(id)}>{running ? 'Running…' : `Run ${title.toLowerCase()}`}</button>
-              {exercise?.id === id && exercise.error && <p className="notice blocked">The exercise failed: {exercise.error}</p>}
-              {report && <Report report={report} />}
-            </article>
-          );
-        })}
+        {exercises.map(({ id, title, tried }) => (
+          <article key={id}>
+            <h3>{title}</h3>
+            <p>{tried}</p>
+            <button type="button" disabled={busy} onClick={() => onRun(id)}>{attempts[id]?.status === 'running' ? 'Running…' : `Run ${title.toLowerCase()}`}</button>
+            <Attempt attempt={attempts[id]} />
+          </article>
+        ))}
       </div>
     </section>
   );
+}
+
+/** Only the latest attempt is shown, so an earlier pass never stands in for it. */
+function Attempt({ attempt }) {
+  if (attempt?.status === 'finished') return <Report report={attempt.report} />;
+  if (attempt?.status === 'stopped') return <p className="report"><strong className="held">Stopped before it finished</strong> This attempt has no result.</p>;
+  if (attempt?.status === 'failed') return <p className="notice blocked">This attempt broke before it finished, so it has no result. The terminal shows why.</p>;
+  return null;
 }
 
 function Report({ report }) {

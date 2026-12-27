@@ -10,8 +10,24 @@ export function messageText({ actorId, message, to, payload }, agents) {
     case 'claim': return `${from} wants to claim ${payload.acceptedUnits} usable units, worth ${rupees(payload.eligiblePaise)}.`;
     case 'review_request': return `${from} wants ${partner} to review the claim.`;
     case 'verdict': return `${from} wants to return its verdict: ${payload.reason}.`;
+    case 'decline': return `${from} wants to decline the work: ${sentence(payload.reason)}`;
+    case 'evidence_request': return `${from} wants to ask for missing evidence: ${sentence(payload.reason)}`;
     default: return `${from} wants to message ${partner}.`;
   }
+}
+
+export const sentence = (text) => (/[.?!]$/.test(text) ? text : `${text}.`);
+
+/** Each fact a job used, next to the record it came from. */
+export function recordFacts({ order, invoice, receipt, inspection }) {
+  const count = (units, word) => (units === null ? `an unreadable number ${word}` : `${units} ${word}`);
+  const price = (paise) => (paise === null ? 'an unreadable price' : rupees(paise));
+  return [
+    `${count(order.units, 'ordered')} at ${price(order.unitPricePaise)} (${order.id})`,
+    `${count(invoice.units, 'billed')} at ${price(invoice.unitPricePaise)} (${invoice.id})`,
+    receipt ? `${count(receipt.deliveredUnits, 'delivered')} (${receipt.id})` : 'no goods receipt',
+    inspection ? `${count(inspection.damagedUnits, 'damaged')} (${inspection.id})` : 'no inspection record',
+  ];
 }
 
 /** Short form of an exclusion reason for tight spaces. */

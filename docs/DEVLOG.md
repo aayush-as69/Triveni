@@ -17,21 +17,69 @@ Times are IST. This records what actually happened. Claude wrote this build from
 - **Layout changes after looking at screenshots.** More space between map lanes, a heading that wrapped, and one Stop button instead of two.
 - **Mistake: restarting animation.** The message arrow was defined inside the map component, so React rebuilt it on every refresh. Moved it out.
 
-## Design choices
-
-- **The real job continues after the impersonation attempt.** Dock therefore reaches 75 by the end. The report measures scores immediately around the attack and says so.
-- **Different arithmetic for each checker.** Worker: delivered minus damaged. Reviewer: billed minus everything held. Server: its own calculation. They share the same validation rules, so a mistake in those rules would affect all three.
-- **Scout has no score.** Nobody independent assigns or checks its part.
-- **Penalty of 20.** At 5, the worker that failed would still win the next job.
-
-## Human changes
-
-To be completed by Aayush: what you reviewed, changed or rejected yourself.
-
-## Final checks, 27 December 2026
+## Checks on the first version, 27 December 2026, about 20:20
 
 - Clean copy: `npm ci`, 65 of 65 tests on Node 22.24 and again on Node 24.24, lint and build passed, all four scenario commands exited 0.
 - Chrome at 1440 and 390 px: clean job, live edit, missing record, no reviewer, all three attacks, Trust Replay, step mode and Stop. No console errors, no sideways overflow.
 - Rehearsed both live changes in a scratch copy. Damage 2 gave ₹4,800 and ₹3,200. A penalty of 5 failed 7 tests; restoring 20 passed all 65.
 - **Mistake: video ending.** The first encode dropped the last still, which was the Stop scene. Encoded again from the same recording.
 - Not tested: Windows, Safari and Firefox, and a screen reader.
+
+## The audit, 27 December 2026, from 21:18
+
+Aayush supplied a separate audit of the pushed version (commit `b5f9d07`). It lists 20 findings and does not name its author. Claude reproduced the engine and server findings by running them before changing anything. All of those were real, and one was worse than described: the request `GET //` ended the server process.
+
+| Finding | What was wrong | Outcome |
+| --- | --- | --- |
+| H1 | After a refresh or in a second tab, a result could sit beside other counts | Fixed. Every result lists its own records, and the page starts from the job on screen |
+| H2 | A stopped rerun still showed and exported the earlier pass | Fixed. Each attempt has an ID and a status, and replaces the last one |
+| H3 | Stop did not reach the fake-review run | Fixed. Stop ends any run |
+| H4 | The AI log had an unfinished personal section | Rewritten from what happened in this session. Aayush can add to it |
+| H5 | Malformed input could fall back to the sample and get an amount | Fixed. All fields or none, each of the right type |
+| H6 | Repeating one job raised trust, and a failure at the top cost nothing | Fixed. The same work is credited once, and scores are applied in order |
+| H7 | No user accounts for shared hosting | Not done. The build prompt rules out logins and hosting. The server now also refuses any host except this computer |
+| H8 | Every idle check re-sent the whole history | Fixed. It sends the current job only, and the page ignores repeats |
+| M1 | An old tab could approve or stop a newer job | Changed. Approval must match the exact handover. Stop stays unconditional on purpose |
+| M2 | A review with wrong units or sources still earned credit | Fixed. Every detail is judged, and incomplete messages are refused |
+| M3 | Some bad requests gave a 500 or crashed the server | Fixed |
+| M4 | Internal errors reached the page, and a silent agent could block a job | Fixed. 10-second limit, one ending for every job, details only in the terminal |
+| M5 | "Do not check" and two invoice numbers still started a job | Fixed with two plain rules |
+| M6 | 800.001 was rounded to 800 | Fixed. Refused, never rounded |
+| M7 | The promised Node version could not do a strict install | Fixed. 22.18 or later, or 24 |
+| M8 | No permanent browser tests or automatic checks | Added both |
+| M9 | One file owned too many rules | Trust Replay and the server's judgement are now small pure functions |
+| M10 | Long text widened the phone page, and map labels did not match | Fixed |
+| L1 | The rehearsal guide gave the wrong order for switching agents off | Fixed, and a test now runs both steps |
+| L2 | Some labels were out of date after a run or a reset | Fixed |
+
+What else came up while fixing these:
+
+- **Mistake: slow start.** After pressing a button, the page could wait 1.2 seconds before showing progress, so Stop appeared late in short runs. A new browser test exposed it. Requests also go one at a time now, so an older answer cannot replace a newer one.
+- **Mistake: the brief was not opened.** The first version was built from Aayush's prompt alone. The official brief and the plan, both attached as PDFs, were only read at about 21:35, when he asked why the project is not in Python. Nothing required was missing. The brief allows any language, and the plan specifies JavaScript.
+- **Mistake: errors in `npm run dev`.** It worked, but the browser console showed failed connections, because live reload was switched off on the server and not in the page. The earlier console checks covered only the production build. Live reload now works on the same port, and a browser check covers it.
+- **A gap the audit missed.** A website could point its own name at this computer and use the desk. The server now checks the host.
+- **Testing the tests.** 19 safety rules were broken one at a time. 18 were caught. The miss, an answer landing at the same instant as Stop, now has its own test, and all 19 are caught.
+
+Checks after the fixes, about 22:00:
+
+- From a fresh copy on Node 22.18.0 and again on 24.24.0: strict install, lint, 93 of 93 tests, all four scenario commands, build, and 11 of 11 browser checks in Chrome.
+- With the internet cut off: the tests, the bad-work attack and the browser checks still pass.
+- An accessibility scan (axe) found no violations in six states at 1440 and 390 px. Its contrast questions were checked by calculation.
+- Both live changes in the rehearsal guide were run in a scratch copy. A penalty of 5 now fails 12 tests, and restoring 20 passes all 93.
+- The demo video was recorded again, because the page had changed.
+- Not tested: Windows, Safari, Firefox, a real phone, a screen reader. The automatic checks have not yet run on GitHub.
+
+## Design choices
+
+- **The real job continues after the impersonation attempt.** Dock therefore reaches 75 by the end. The report measures scores immediately around the attack and says so.
+- **Different arithmetic for each checker.** Worker: delivered minus damaged. Reviewer: billed minus everything held. Server: its own calculation. They share the same validation rules, so a mistake in those rules would affect all three.
+- **Scout has no score.** Nobody independent assigns or checks its part.
+- **Penalty of 20.** At 5, the worker that failed would still win the next job.
+- **Scores are applied in order.** The prompt gave one formula over the totals, limited to 0 and 100 at the end. With that, an agent with 14 successes could fail and still show 100. Applying each outcome in turn gives the same numbers everywhere else in the demo.
+- **What counts as the same work.** For a worker, the same records. For a reviewer, the same records and the same claim, so catching Swift and then confirming Dock are two pieces of work.
+- **Stopping is easy, approving is exact.** A mistaken Stop costs a rerun. A mistaken approval could let unseen work through.
+
+## People and AI
+
+- **Aayush** supplied the brief and plan (made with AI help), asked for the repository and created it on GitHub, and brought in the audit. Anything he reviewed or changed outside this session is not recorded here.
+- **Claude** wrote the code, tests, documents and recordings, and chose which audit suggestions to change or decline.

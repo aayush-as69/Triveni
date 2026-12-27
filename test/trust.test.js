@@ -24,6 +24,25 @@ test('score starts at 50, +5 per success, -20 per failure, bounded 0 to 100', ()
   assert.equal(ledger.standing('x', 'receiving').score, 0);
 });
 
+test('a failure costs the full amount even at the top, and the score recovers from zero', () => {
+  const ledger = new Ledger();
+  for (let n = 0; n < 14; n += 1) ledger.record(outcome(n));
+  assert.equal(ledger.standing('x', 'receiving').score, 100);
+  assert.deepEqual(ledger.record(outcome(14, 'failure')), { recorded: true, before: 100, after: 80 });
+  for (let n = 15; n < 25; n += 1) ledger.record(outcome(n, 'failure'));
+  assert.equal(ledger.record(outcome(25)).after, 5);
+});
+
+test('the same work is credited once, but a failure on it always counts', () => {
+  const ledger = new Ledger();
+  const work = 'the same records';
+  assert.equal(ledger.record(outcome(1, 'success', { work })).after, 55);
+  assert.deepEqual(ledger.record(outcome(2, 'success', { work })), { recorded: false, before: 55, after: 55 });
+  assert.equal(ledger.record(outcome(3, 'success', { work, agentId: 'y' })).after, 55, 'someone else can still earn it');
+  assert.equal(ledger.record(outcome(4, 'failure', { work })).after, 35);
+  assert.equal(ledger.record(outcome(5, 'failure', { work })).after, 15);
+});
+
 test('the same contribution never pays twice, and other skills are untouched', () => {
   const ledger = new Ledger();
   assert.equal(ledger.record(outcome(1)).recorded, true);
@@ -97,6 +116,18 @@ test('properly signed messages still need the right assignment, party, step and 
   assert.equal(as('dock', { type: 'rating' }), 'not_evidence');
   job.stop();
   assert.equal(as('dock', { step: job.step, id: 'T-after-stop' }), 'no_assignment');
+});
+
+test('an incomplete claim is refused before it is used', async () => {
+  const { network, job, body } = await heldAtClaim();
+  const good = body.payload;
+  const bad = [undefined, {}, { ...good, acceptedUnits: '7' }, { ...good, eligiblePaise: 1.5 }, { ...good, refs: undefined }, { ...good, refs: [1] }];
+  for (const [n, payload] of bad.entries()) {
+    assert.equal(network.receive(network.registry.signAs('dock', { ...body, id: `T-bad-${n}`, payload })).code, 'malformed', JSON.stringify(payload));
+  }
+  assert.equal(job.assignments.get('A1').claim, null);
+  assert.equal(network.receive(network.registry.signAs('dock', body)).ok, true, 'the step was not used up');
+  job.stop();
 });
 
 test('private keys never reach the export', () => {

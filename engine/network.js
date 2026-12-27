@@ -10,13 +10,15 @@ import { PROFILES, SEEDS, POLICIES } from './agents.js';
 import { Job } from './job.js';
 
 export class Network {
-  constructor({ extraProfiles = [], extraSeeds = [], policies = {}, rules, pace = 0 } = {}) {
+  /** `pace` slows the show down for people. `patience` is how long an agent may take to answer. */
+  constructor({ extraProfiles = [], extraSeeds = [], policies = {}, rules, pace = 0, patience = 10_000 } = {}) {
     this.id = randomUUID().slice(0, 8);
     this.registry = new Registry([...PROFILES, ...extraProfiles]);
     this.ledger = new Ledger(rules);
     for (const seed of [...SEEDS, ...extraSeeds]) this.ledger.record(seed);
     this.policies = policies;
     this.pace = pace;
+    this.patience = patience;
     this.events = [];
     this.jobs = [];
     this.selections = [];
@@ -75,22 +77,25 @@ export class Network {
       return result;
     }
     this.consumed.add(envelope.id);
-    return { ok: true, nextActor: this.job.apply(envelope) };
+    return { ok: true, nextActor: this.job.apply({ ...envelope, payload: envelope.payload ?? {} }) };
   }
 
-  /** Everything a person or a judge may see. Contains no private keys. */
+  /** Public profiles with their scores. */
+  agents() {
+    return this.registry.profiles().map((p) => ({
+      ...p, standing: Object.fromEntries(p.skills.map((s) => [s, this.ledger.standing(p.id, s)])),
+    }));
+  }
+
+  /** The full record, for exports. Contains no private keys. */
   snapshot() {
     return {
       networkId: this.id,
       rules: this.ledger.rules,
-      agents: this.registry.profiles().map((p) => ({
-        ...p,
-        standing: Object.fromEntries(p.skills.map((s) => [s, this.ledger.standing(p.id, s)])),
-        evidence: this.ledger.entries(p.id),
-      })),
-      events: this.events,
+      agents: this.agents().map((a) => ({ ...a, evidence: this.ledger.entries(a.id) })),
+      events: [...this.events],
       jobs: this.jobs.map((j) => j.view()),
-      selections: this.selections,
+      selections: [...this.selections],
     };
   }
 }

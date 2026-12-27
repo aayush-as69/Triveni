@@ -5,7 +5,7 @@
   "description": "Three agents. One verified decision. A small trust network for AI agents.",
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": "^22.18.0 || >=24.0.0"
   },
   "scripts": {
     "dev": "node server/index.js --dev",
@@ -15,6 +15,7 @@
     "attack:reviews": "node cli/run.js reviews",
     "attack:bad-work": "node cli/run.js bad-work",
     "test": "node --test",
+    "test:browser": "node --test e2e/browser.js",
     "lint": "eslint .",
     "build": "vite build"
   },
@@ -23,6 +24,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
+    "playwright-core": "^1.66.1",
     "vite": "^8.4.6"
   },
   "dependencies": {

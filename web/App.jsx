@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useDesk } from './useDesk.js';
-import { Records, toForm, toInputs } from './Records.jsx';
+import { firstDraft, matchesJob, toForm, toInputs } from './draft.js';
+import { Records } from './Records.jsx';
 import { Verdict } from './Verdict.jsx';
 import { NetworkMap } from './NetworkMap.jsx';
 import { Rankings } from './Rankings.jsx';
@@ -18,28 +19,23 @@ export function App() {
 
 function Desk({ desk, error, act }) {
   const { job, busy, defaults, events, agents } = desk;
-  const [request, setRequest] = useState(defaults.request);
-  const [form, setForm] = useState(() => toForm(defaults.inputs));
-  const [ranForm, setRanForm] = useState(null);
+  const sample = { request: defaults.request, form: toForm(defaults.inputs) };
+  const [draft, setDraft] = useState(() => firstDraft(desk));
   const [stepMode, setStepMode] = useState(false);
   const [profileId, setProfileId] = useState(null);
 
   const start = (event) => {
     event.preventDefault();
-    setRanForm(form);
-    act('job', { request, inputs: toInputs(form), stepMode });
+    act('job', { request: draft.request, inputs: toInputs(draft.form), stepMode });
   };
-  const runExercise = (id) => {
-    const sample = toForm(defaults.inputs); // exercises always use the sample case
-    setForm(sample);
-    setRanForm(sample);
-    act('exercise', { id });
+  const runExercise = async (id) => {
+    if (await act('exercise', { id })) setDraft(sample); // exercises always use the sample case
   };
-  const reset = () => {
-    setRequest(defaults.request);
-    setForm(toForm(defaults.inputs));
-    setRanForm(null);
-    act('reset');
+  const reset = async () => {
+    if (!await act('reset')) return;
+    setDraft(sample);
+    setStepMode(false);
+    setProfileId(null);
   };
 
   return (
@@ -61,15 +57,15 @@ function Desk({ desk, error, act }) {
 
         <form className="request" onSubmit={start}>
           <label htmlFor="request">What should the agents check?</label>
-          <input id="request" value={request} maxLength={300} onChange={(e) => setRequest(e.target.value)} disabled={busy} />
+          <input id="request" value={draft.request} maxLength={300} onChange={(e) => setDraft({ ...draft, request: e.target.value })} disabled={busy} />
           <label className="check"><input type="checkbox" checked={stepMode} onChange={(e) => setStepMode(e.target.checked)} disabled={busy} /> Pause before each handover</label>
           <button type="submit" className="primary" disabled={busy}>{busy ? 'Running…' : 'Start job'}</button>
         </form>
 
         <div className="desk">
-          <Records form={form} setForm={setForm} disabled={busy} />
+          <Records form={draft.form} sample={defaults.inputs} setForm={(form) => setDraft({ ...draft, form })} disabled={busy} />
           <div className="live">
-            <Verdict desk={desk} billed={toInputs(form)} stale={!busy && ranForm && JSON.stringify(ranForm) !== JSON.stringify(form)} />
+            <Verdict desk={desk} draft={toInputs(draft.form)} stale={Boolean(job) && !busy && !matchesJob(draft, job)} />
             <NetworkMap desk={desk} onSelect={setProfileId} />
           </div>
         </div>
@@ -81,14 +77,14 @@ function Desk({ desk, error, act }) {
         <footer>All companies, people and records here are fictional. Triveni recommends an amount. It never pays anyone.</footer>
       </main>
 
-      {job?.active && (
-        <div className="livebar" role="region" aria-label="Running job">
+      {busy && (
+        <div className="livebar" role="region" aria-label="What is running">
           <p>
-            {job.pending
+            {job?.pending
               ? <><strong>Waiting for you.</strong> {messageText(job.pending, agents)}</>
-              : <><strong>{events.at(-1)?.actor}</strong> {events.at(-1)?.action}</>}
+              : <><strong>{events.at(-1)?.actor ?? 'Starting'}</strong> {events.at(-1)?.action}</>}
           </p>
-          {job.pending && <button type="button" className="primary" onClick={() => act('proceed')}>Let it proceed</button>}
+          {job?.pending && <button type="button" className="primary" onClick={() => act('proceed', { pendingId: job.pending.id })}>Let it proceed</button>}
           <button type="button" className="stop" onClick={() => act('stop')}>Stop</button>
         </div>
       )}

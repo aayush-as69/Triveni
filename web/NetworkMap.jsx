@@ -70,12 +70,14 @@ export function NetworkMap({ desk, onSelect }) {
         {message && <Message key={seq} message={message} nodes={nodes} />}
         {nodes.map(({ agent, x, y, chosen, failed, note, score }) => (
           <g key={agent.id} className={`node ${chosen ? 'chosen' : ''} ${failed ? 'failed' : ''}`} transform={`translate(${x} ${y})`} role="button" tabIndex="0"
-            aria-label={`${agent.name}, ${score === null ? 'requester' : `score ${score}`}${note ? `, ${note}` : ''}. Open profile.`}
+            aria-label={[agent.name, score, note].filter((part) => part !== null && part !== '').join(' ')}
             onClick={() => onSelect(agent.id)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(agent.id); } }}>
             <circle r="24" />
-            <text className="score" y="6">{score ?? agent.name[0]}</text>
-            <text className="name" y="42">{agent.name}</text>
+            <text className="name" y="42">{agent.name}{' '}</text>
+            {score === null
+              ? <path className="glass" d="M-9 -3a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0M2.5 2.5L9 9" />
+              : <text className="score" y="6">{score}{' '}</text>}
             <text className="note" y="57">{note}</text>
           </g>
         ))}
@@ -93,7 +95,7 @@ export function NetworkMap({ desk, onSelect }) {
           </div>
         ))}
       </div>
-      <p className="hint">Numbers are trust scores. Select an agent to see its owner, permissions and evidence.{accounts > 0 && ` ${accounts} extra accounts are posting ratings.`}</p>
+      <p className="hint">Numbers are trust scores. Select an agent to see its owner, permissions and evidence.{accounts > 0 && ` ${accounts} extra accounts exist here only to post ratings.`}</p>
     </section>
   );
 }

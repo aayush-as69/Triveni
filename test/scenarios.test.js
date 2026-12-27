@@ -50,6 +50,19 @@ test('bad work changes what happens on the next real job', async () => {
   assert.equal(job.assignments.get('A1').assigneeId, 'dock');
 });
 
+test('the bad-work report describes what was measured under either penalty', async () => {
+  const effect = async (failure) => (await prepareScenario('bad-work', { rules: { failure } }).run()).effect;
+  assert.match(await effect(20), /Swift loses 20 and is now at 60\..*a fresh job would go to Dock\./);
+  assert.match(await effect(5), /Swift loses 5 and is now at 75\..*a fresh job would go to Swift\./);
+});
+
+test('at a penalty of 5, Swift even wins the next real job on a tie', async () => {
+  const { network, run: go } = prepareScenario('bad-work', { rules: { failure: 5 } });
+  await go();
+  const job = await network.startJob({ request: 'Check invoice INV-104 against what the warehouse actually received.', records: network.job.records }).done;
+  assert.equal(job.assignments.get('A1').assigneeId, 'swift');
+});
+
 test('the decision engine does not know the exercises exist', async () => {
   const folder = new URL('../engine/', import.meta.url);
   for (const file of (await readdir(folder)).filter((f) => f !== 'scenarios.js')) {

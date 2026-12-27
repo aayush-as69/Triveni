@@ -50,6 +50,36 @@ test('requests: unknown text, no invoice, wrong invoice and lookup', async () =>
   assert.equal(await ask('Please open the order for INV-104'), 'answered');
 });
 
+test('requests that refuse, or name two invoices, are questions and not jobs', async () => {
+  const ask = async (request) => {
+    const network = new Network();
+    const job = await network.startJob({ request, records: buildCase() }).done;
+    assert.equal(verifiedEntries(network), 0);
+    return job.state;
+  };
+  for (const request of [
+    'Do not check invoice INV-104 against what the warehouse received', 'Don’t verify the INV-104 amount against the delivery',
+    'I do not want you to check INV-104 against the delivery', 'Stop checking the invoice INV-104 against the warehouse',
+    'Check invoices INV-104 and INV-205 against the delivery', 'Check invoices INV-205 and INV-104 against the delivery',
+  ]) assert.equal(await ask(request), 'needs_context', request);
+
+  const run = async (request) => (await new Network().startJob({ request, records: buildCase() }).done).state;
+  for (const request of [
+    'Check invoice INV-104 against the delivery. INV-104 is urgent.',
+    'Were we overcharged on INV-104 for units that did not arrive?',
+    'Do not pay until you check invoice INV-104 against what the warehouse received',
+  ]) assert.equal(await run(request), 'completed', request);
+});
+
+test('turning Proof off stops the job, turning Dock off as well lets Pier and Echo finish it', async () => {
+  const network = new Network();
+  network.registry.setAvailable('proof', false);
+  assert.equal((await runCase(network)).state, 'needs_review', 'Echo shares an owner with Dock');
+  network.registry.setAvailable('dock', false);
+  const job = await runCase(network);
+  assert.deepEqual([job.state, ...[...job.assignments.values()].map((a) => a.assigneeId)], ['completed', 'pier', 'echo']);
+});
+
 test('changed availability changes the partner without code changes', async () => {
   const network = new Network();
   network.registry.setAvailable('dock', false);
@@ -144,45 +174,93 @@ test('a reviewer that waves bad work through is caught by the server check', asy
   assert.deepEqual([score(network, 'dock'), score(network, 'proof', 'review')], [50, 45]);
 });
 
-test('history carries into the next job, and a finished job never pays twice', async () => {
+test('new work adds to the history, repeating the same work does not', async () => {
   const network = new Network();
   const first = await runCase(network);
-  await runCase(network);
-  assert.equal(score(network, 'dock'), 80);
+  assert.deepEqual([score(network, 'dock'), score(network, 'proof', 'review')], [75, 70]);
+
+  const repeat = await runCase(network);
+  assert.equal(repeat.state, 'completed', 'the answer is still given');
+  assert.deepEqual([score(network, 'dock'), score(network, 'proof', 'review')], [75, 70]);
+  assert.ok(network.events.some((e) => e.jobId === repeat.id && /already earned its credit/.test(e.reason)));
+
+  await runCase(network, { deliveredUnits: 9 });
+  assert.deepEqual([score(network, 'dock'), score(network, 'proof', 'review')], [80, 75]);
+
   const entry = network.ledger.entries('dock').find((e) => e.jobId === first.id);
   assert.equal(network.ledger.record(entry).recorded, false);
-  assert.equal(score(network, 'dock'), 80);
+});
+
+test('a wrong claim on familiar records still costs 20', async () => {
+  const network = new Network();
+  await runCase(network);
+  network.policies.dock = overclaim;
+  await runCase(network);
+  assert.equal(score(network, 'dock'), 55);
 });
 
 test('stop: nothing changes afterwards, even when an answer arrives late', async () => {
-  let answer;
-  const asked = new Promise((resolve) => {
-    answer = { arrive: null, resolve };
-  });
+  let arrive;
+  const asked = Promise.withResolvers();
   const slow = (o) => (o.sent.includes('accept') ? new Promise((resolve) => {
-    answer.arrive = () => resolve(reviewerPolicy(o));
-    answer.resolve();
+    arrive = () => resolve(reviewerPolicy(o));
+    asked.resolve();
   }) : reviewerPolicy(o));
   const network = new Network({ policies: { proof: slow } });
   const job = start(network);
-  await asked;
+  await asked.promise;
   assert.equal(job.stop(), true);
   const frozen = JSON.stringify(network.snapshot());
-  answer.arrive();
-  await job.done;
+  await job.done; // Stop does not wait for the agent
+  arrive();
   await sleep(5);
   assert.equal(JSON.stringify(network.snapshot()), frozen);
-  assert.equal(job.discardedLate, 1);
   assert.equal(job.state, 'stopped');
   assert.equal(job.outcome.recommendation, null);
   assert.equal(job.stop(), false);
 });
 
-test('stop works at every held step and commits nothing further', async () => {
-  for (const target of ['assign', 'claim', 'review_request', 'verdict']) {
+test('stop wins even when the answer lands at the same instant', async () => {
+  let arrive;
+  const asked = Promise.withResolvers();
+  const network = new Network({ policies: { proof: (o) => new Promise((resolve) => {
+    arrive = () => resolve(reviewerPolicy(o));
+    asked.resolve();
+  }) } });
+  const job = start(network);
+  await asked.promise;
+  arrive();
+  job.stop();
+  const frozen = JSON.stringify(network.snapshot());
+  await job.done;
+  assert.equal(JSON.stringify(network.snapshot()), frozen);
+});
+
+test('an agent that never answers cannot hold the job, with or without Stop', async () => {
+  const silent = { dock: () => new Promise(() => {}) };
+  const timedOut = await runCase(new Network({ policies: silent, patience: 20 }));
+  assert.equal(timedOut.state, 'needs_review');
+  assert.match(timedOut.outcome.reason, /^Dock did not answer in time/);
+  assert.equal(timedOut.assignments.get('A1').status, 'cancelled');
+
+  const job = start(new Network({ policies: silent }));
+  await sleep(5);
+  job.stop();
+  assert.equal((await job.done).state, 'stopped');
+});
+
+test('step mode holds every handover, and stop there commits nothing further', async () => {
+  const cases = { assign: {}, claim: {}, review_request: {}, verdict: {}, decline: { damagedUnits: 9 }, evidence_request: { inspectionMissing: true } };
+  for (const [target, inputs] of Object.entries(cases)) {
     const network = new Network();
-    const job = start(network, {}, { stepMode: true });
-    job.onHold = () => (job.pending.message === target ? job.stop() : job.proceed());
+    const job = start(network, inputs, { stepMode: true });
+    const seen = new Set();
+    job.onHold = () => {
+      assert.ok(!seen.has(job.pending.id), 'each handover has its own ID');
+      seen.add(job.pending.id);
+      if (job.pending.message === target) job.stop();
+      else job.proceed();
+    };
     await job.done;
     assert.equal(job.state, 'stopped', target);
     assert.equal(network.events.at(-1).action, 'Stopped the job');
@@ -212,16 +290,51 @@ test('only one job at a time', async () => {
   await job.done;
 });
 
-test('a malformed message from an agent ends in review', async () => {
-  const job = await runCase(new Network({ policies: { dock: (o) => (o.sent.includes('accept') ? { type: 'send', message: 'claim', to: 'scout', payload: { acceptedUnits: 7 }, why: '' } : receivingPolicy(o)) } }));
-  assert.equal(job.state, 'needs_review');
+test('a malformed claim is not used, and another worker takes over', async () => {
+  const sloppy = (o) => {
+    const action = receivingPolicy(o);
+    return action.message === 'claim' ? { ...action, payload: { acceptedUnits: 7 } } : action;
+  };
+  const network = new Network({ policies: { dock: sloppy } });
+  const job = await runCase(network);
+  assert.deepEqual([job.assignments.get('A1').claim, job.assignments.get('A2').assigneeId, job.state], [null, 'pier', 'completed']);
+  assert.equal(score(network, 'dock'), 70);
 });
 
-test('a crashing or looping agent ends in review, not in a hang', async () => {
-  const crash = await runCase(new Network({ policies: { dock: () => { throw new Error('boom'); } } }));
+test('a crashing or looping agent ends in review, closes its work and leaks no details', async (t) => {
+  const terminal = t.mock.method(console, 'error', () => {});
+  const network = new Network({ policies: { dock: () => { throw new Error('secret detail'); } } });
+  const crash = await runCase(network);
   assert.equal(crash.state, 'needs_review');
+  assert.equal(terminal.mock.calls[0].arguments[1].message, 'secret detail', 'the terminal shows the cause');
+  assert.doesNotMatch(JSON.stringify(network.snapshot()), /secret detail/);
+  assert.ok([...crash.assignments.values()].every((a) => a.status !== 'open'));
   const loop = await runCase(new Network({ policies: { dock: () => ({ type: 'tool', tool: 'receipt.read', why: 'again' }) } }));
   assert.equal(loop.state, 'needs_review');
+});
+
+test('a review with one wrong detail earns nothing and stops the job', async () => {
+  const careless = (o) => {
+    const action = reviewerPolicy(o);
+    if (action.message !== 'verdict') return action;
+    return { ...action, payload: { ...action.payload, expected: { ...action.payload.expected, acceptedUnits: 8 } } };
+  };
+  const network = new Network({ policies: { proof: careless } });
+  const job = await runCase(network);
+  assert.equal(job.state, 'needs_review');
+  assert.equal(score(network, 'proof', 'review'), 45);
+});
+
+test('an export cannot be used to change the network', async () => {
+  const network = new Network();
+  await runCase(network);
+  const copy = network.snapshot();
+  copy.events.length = 0;
+  copy.selections.length = 0;
+  copy.jobs[0].assignments[0].status = 'open';
+  assert.equal(network.snapshot().events.length, 21);
+  assert.equal(network.snapshot().selections.length, 2);
+  assert.equal(network.snapshot().jobs[0].assignments[0].status, 'closed');
 });
 
 test('failure penalty decides who gets the next job', async () => {

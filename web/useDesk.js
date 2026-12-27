@@ -2,53 +2,68 @@
 // are only ever displayed, never invented here.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+const TIMEOUT = 5000;
+
 export function useDesk() {
   const [desk, setDesk] = useState(null);
   const [error, setError] = useState(null);
   const latest = useRef(null);
-  const issued = useRef(0);
-  const applied = useRef(0);
+  const lastAnswer = useRef('');
+  const queue = useRef(Promise.resolve());
 
-  const call = useCallback(async (path, options) => {
-    issued.current += 1;
-    const ticket = issued.current;
-    const response = await fetch(path, options);
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error);
-    if (ticket < applied.current) return; // an older answer must not overwrite a newer one
-    applied.current = ticket;
-    const known = latest.current?.networkId === body.networkId ? latest.current.events : [];
-    const lastSeq = known.at(-1)?.seq ?? 0;
-    latest.current = { ...body, events: [...known, ...body.events.filter((e) => e.seq > lastSeq)] };
-    setDesk(latest.current);
+  /** Asks for the latest state, or performs an action. Both answer with the state. */
+  const call = useCallback((action, body) => {
+    // One request at a time, so an older answer can never overwrite a newer one.
+    const turn = queue.current.then(async () => {
+      const { networkId = '', events = [] } = latest.current ?? {};
+      const signal = AbortSignal.timeout(TIMEOUT);
+      const response = await (action
+        ? fetch(`/api/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
+        : fetch(`/api/state?network=${networkId}&since=${events.at(-1)?.seq ?? 0}`, { signal }));
+      const answer = await response.text();
+      if (!response.ok) throw new Error(JSON.parse(answer).error);
+      if (answer === lastAnswer.current) return; // nothing changed, so nothing is drawn again
+      lastAnswer.current = answer;
+      const next = JSON.parse(answer);
+      const known = next.networkId === networkId ? events : [];
+      const lastSeq = known.at(-1)?.seq ?? 0;
+      latest.current = { ...next, events: [...known, ...next.events.filter((e) => e.seq > lastSeq)] };
+      setDesk(latest.current);
+    });
+    queue.current = turn.catch(() => {});
+    return turn;
   }, []);
 
+  // Quick while something runs, slow while idle. A change of pace starts at once.
+  const busy = desk?.busy ?? false;
   useEffect(() => {
     let timer;
     let live = true;
     const poll = async () => {
-      const { networkId = '', events = [] } = latest.current ?? {};
       try {
-        await call(`/api/state?network=${networkId}&since=${events.at(-1)?.seq ?? 0}`);
+        await call();
         setError((e) => (e?.offline ? null : e));
       } catch {
-        setError({ offline: true, message: 'The local server is not answering. Check that npm run dev is still running.' });
+        setError({ offline: true, message: 'The local server is not answering. Check that it is still running in your terminal.' });
       }
-      if (live) timer = setTimeout(poll, latest.current?.busy ? 200 : 1200);
+      if (live) timer = setTimeout(poll, busy ? 200 : 1200);
     };
     poll();
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [call]);
+  }, [call, busy]);
 
+  /** Resolves to true only if the server accepted the action. */
   const act = useCallback(async (action, body = {}) => {
     try {
-      await call(`/api/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      await call(action, body);
       setError(null);
+      return true;
     } catch (e) {
-      setError({ message: e.message });
+      setError({ message: e instanceof TypeError || e.name === 'TimeoutError' ? 'The local server did not answer. Try again once it is running.' : e.message });
+      return false;
     }
   }, [call]);
 

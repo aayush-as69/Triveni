@@ -17,6 +17,7 @@ const HELD_OUT = [
   ['unclear', 'Order lunch for the team'],
   ['unclear', 'Book a meeting on Friday'],
   ['unclear', 'asdf qwerty'],
+  ['unclear', 'चालान INV-104 की जाँच करें'],
   ['unclear', ''],
 ];
 

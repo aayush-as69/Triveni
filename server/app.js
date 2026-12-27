@@ -1,73 +1,96 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { InputError } from './desk.js';
+import { RequestError } from './desk.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml' };
 const MAX_BODY = 10_000;
+const THIS_COMPUTER = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
+const READS = {
+  '/api/state': (desk, query) => desk.state({ networkId: query.get('network'), since: cursor(query.get('since')) }),
+  '/api/export': (desk) => desk.evidence(),
+};
 const ACTIONS = {
   '/api/job': (desk, body) => desk.startJob(body),
   '/api/stop': (desk) => desk.stop(),
-  '/api/proceed': (desk) => desk.network.job?.proceed(),
-  '/api/exercise': (desk, body) => desk.startExercise(body.id),
-  '/api/availability': (desk, body) => desk.setAvailable(body.id, body.available),
+  '/api/proceed': (desk, body) => desk.proceed(body),
+  '/api/exercise': (desk, body) => desk.startExercise(body),
+  '/api/availability': (desk, body) => desk.setAvailable(body),
   '/api/reset': (desk) => desk.reset(),
 };
 
 export function createApp({ desk, distFolder, devMiddleware }) {
-  return createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://localhost');
-    try {
-      if (url.pathname.startsWith('/api/')) return await api(desk, req, res, url);
-      if (devMiddleware) return devMiddleware(req, res);
-      return await staticFile(distFolder, url.pathname, res);
-    } catch (error) {
-      const known = error instanceof InputError || error instanceof SyntaxError;
-      if (!known) console.error(error);
-      return json(res, known ? 400 : 500, { error: known ? error.message : 'Something went wrong on the local server.' });
-    }
-  });
+  const handle = async (req, res) => {
+    const url = URL.parse(req.url, 'http://localhost');
+    if (!url) throw new RequestError(400, 'That address is not valid.');
+    if (url.pathname.startsWith('/api/')) return api(desk, req, res, url);
+    if (devMiddleware) return devMiddleware(req, res);
+    return staticFile(distFolder, url.pathname, res);
+  };
+  // Every error ends here: a readable one for known mistakes, a plain one otherwise.
+  return createServer((req, res) => handle(req, res).catch((error) => {
+    if (!error.status) console.error(error);
+    json(res, error.status ?? 500, { error: error.status ? error.message : 'Something went wrong on the local server.' });
+  }));
 }
 
-async function api(desk, req, res, url) {
-  if (req.method === 'GET' && url.pathname === '/api/state') {
-    return json(res, 200, desk.state({ networkId: url.searchParams.get('network'), since: Number(url.searchParams.get('since')) || 0 }));
+async function api(desk, req, res, { pathname, searchParams }) {
+  const read = READS[pathname];
+  const action = ACTIONS[pathname];
+  if (!read && !action) throw new RequestError(404, 'Not found');
+
+  // Only this page, opened on this computer, may read the desk or press its buttons.
+  const { host = '', origin } = req.headers;
+  const sameHost = !origin || origin.replace(/^https?:\/\//, '') === host;
+  if (!THIS_COMPUTER.test(host) || !sameHost) throw new RequestError(403, 'Requests must come from this page on this computer.');
+
+  const method = read ? 'GET' : 'POST';
+  if (req.method !== method) {
+    res.setHeader('allow', method);
+    throw new RequestError(405, `Use ${method} here.`);
   }
-  if (req.method === 'GET' && url.pathname === '/api/export') {
-    res.setHeader('content-disposition', 'attachment; filename="triveni-evidence.json"');
-    return json(res, 200, { reports: desk.reports, ...desk.network.snapshot() });
+  if (read) {
+    if (pathname === '/api/export') res.setHeader('content-disposition', 'attachment; filename="triveni-evidence.json"');
+    return json(res, 200, read(desk, searchParams));
   }
-  const action = ACTIONS[url.pathname];
-  if (req.method !== 'POST' || !action) return json(res, 404, { error: 'Not found' });
-  // Only this page may press the buttons: other sites cannot send JSON here.
-  const { origin, host } = req.headers;
-  if (origin && new URL(origin).host !== host) return json(res, 403, { error: 'Requests must come from this page.' });
-  if (!req.headers['content-type']?.startsWith('application/json')) return json(res, 415, { error: 'Send JSON.' });
+  if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')) throw new RequestError(415, 'Send JSON.');
   action(desk, await readBody(req));
   return json(res, 200, desk.state());
 }
 
+const cursor = (text) => (/^\d{1,9}$/.test(text ?? '') ? Number(text) : 0);
+
 async function readBody(req) {
-  let text = '';
+  const tooLarge = new RequestError(413, 'That request is too large.');
+  if (Number(req.headers['content-length']) > MAX_BODY) throw tooLarge;
+  const chunks = [];
+  let size = 0;
   for await (const chunk of req) {
-    text += chunk;
-    if (text.length > MAX_BODY) throw new InputError('That request is too large.');
+    size += chunk.length;
+    if (size > MAX_BODY) throw tooLarge;
+    chunks.push(chunk);
   }
-  const body = JSON.parse(text || '{}');
-  if (!body || typeof body !== 'object') throw new InputError('Send a JSON object.');
+  let body;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+  } catch {
+    throw new RequestError(400, 'That is not valid JSON.');
+  }
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) throw new RequestError(400, 'Send a JSON object.');
   return body;
 }
 
 async function staticFile(folder, pathname, res) {
-  const file = normalize(pathname === '/' ? '/index.html' : decodeURIComponent(pathname));
+  const isHome = pathname === '/' || pathname === '/index.html';
   try {
+    const file = normalize(isHome ? '/index.html' : decodeURIComponent(pathname));
     const content = await readFile(join(folder, file));
     res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
     res.end(content);
   } catch {
     res.writeHead(404, { 'content-type': 'text/plain' });
-    res.end(file === normalize('/index.html') ? 'Run "npm run build" first, or use "npm run dev".' : 'Not found');
+    res.end(isHome ? 'Run "npm run build" first, or use "npm run dev".' : 'Not found');
   }
 }
 

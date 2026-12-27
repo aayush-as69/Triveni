@@ -2,17 +2,16 @@
 // that action against the rules, and carries it out. It contains no agent names
 // and no fixed order of steps: agents decide who acts next by who they message.
 import { setTimeout as sleep } from 'node:timers/promises';
-import { assessCase, claimMatches } from './case.js';
+import { assessCase, judge } from './case.js';
 import { callTool } from './sources.js';
-import { rankCandidates } from './discovery.js';
+import { addRecovery, buildReplay } from './replay.js';
 import { frozenCopy } from './freeze.js';
-import { label } from './messages.js';
+import { canonical, label } from './messages.js';
 
 const MAX_ACTIONS = 60;
 const MAX_RECEIVING_ATTEMPTS = 2; // the first worker plus one replacement
 const OPENS_ASSIGNMENT = { assign: 'receiving', review_request: 'review' };
 const KEEPS_TURN = new Set(['accept', 'claim']);
-const HOLD_BEFORE = new Set(['assign', 'claim', 'review_request', 'verdict']);
 const FINAL_STATES = new Set(['completed', 'needs_review', 'needs_context', 'answered']);
 
 const freshMemory = () => ({ inbox: null, records: {}, intent: null, ranking: null, sent: [], error: null, claim: null });
@@ -23,6 +22,7 @@ export class Job {
     this.records = frozenCopy(records);
     this.state = 'running';
     this.step = 0;
+    this.holds = 0;
     this.assignments = new Map();
     this.memories = new Map([[requesterId, freshMemory()]]);
     this.failedWorkers = [];
@@ -30,7 +30,9 @@ export class Job {
     this.verified = null;
     this.outcome = null;
     this.replay = null;
-    this.discardedLate = 0;
+    const { promise, resolve } = Promise.withResolvers();
+    this.ended = promise;
+    this.markEnded = resolve;
   }
 
   get active() {
@@ -44,18 +46,27 @@ export class Job {
       if (this.network.pace) await sleep(this.network.pace);
       if (!this.active) break;
       try {
-        const action = await this.network.policyFor(actorId)(this.observe(actorId));
-        if (!this.active) {
-          this.discardedLate += 1; // the answer arrived after Stop
-          break;
-        }
+        const action = await this.ask(actorId);
+        if (!this.active) break; // the job ended while the agent was thinking
         actorId = await this.perform(actorId, action);
       } catch (error) {
-        if (this.active) this.close('needs_review', `An agent failed: ${error.message}`);
+        if (this.active) this.fail(actorId, error);
       }
     }
     if (this.active) this.close('needs_review', 'The agents used up their action budget');
     return this;
+  }
+
+  /** Waits for one decision, until the job ends or the agent runs out of time. */
+  async ask(actorId) {
+    const giveUp = () => this.close('needs_review', `${this.nameOf(actorId)} did not answer in time, so nothing was approved`);
+    const timer = setTimeout(giveUp, this.network.patience);
+    try {
+      const decide = this.network.policyFor(actorId);
+      return await Promise.race([decide(this.observe(actorId)), this.ended]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** Only what this agent was told or has read itself. */
@@ -99,8 +110,9 @@ export class Job {
     this.memories.get(actorId).ranking = selection;
     const { winnerId, eligibleIds, excluded, candidates } = selection;
     const winner = candidates.find((c) => c.id === winnerId);
+    const ruledOut = excluded.filter((e) => candidates.find((c) => c.id === e.id).skills.includes(skill)).length;
     const entry = this.log(actorId, `Asked the network for ${skill}`, winner
-      ? `${why}. ${winner.name} leads ${eligibleIds.length} eligible with ${winner.score}; ${excluded.filter((e) => candidates.find((c) => c.id === e.id).skills.includes(skill)).length} ruled out.`
+      ? `${why}. ${winner.name} leads ${eligibleIds.length} eligible with ${winner.score}; ${ruledOut} ruled out.`
       : `${why}. Nobody qualifies.`, { tone: winner ? 'plain' : 'held' });
     this.network.selections.push(frozenCopy({ ...selection, seq: entry.seq, jobId: this.id, byId: actorId }));
     return actorId;
@@ -116,7 +128,7 @@ export class Job {
   }
 
   async send(actorId, { message, to, payload, why }) {
-    if (this.stepMode && HOLD_BEFORE.has(message)) {
+    if (this.stepMode && message !== 'accept') {
       await this.hold({ actorId, message, to, payload, why });
       if (!this.active) return actorId;
     }
@@ -158,11 +170,10 @@ export class Job {
     const assignment = this.assignments.get(assignmentId);
     this.step += 1;
     const tone = payload.result === 'supported' ? 'verified' : payload.result === 'discrepancy' ? 'blocked' : ['decline', 'evidence_request'].includes(type) || payload.result ? 'held' : 'plain';
-    const nameOf = (id) => this.network.registry.get(id).name;
     const reason = payload.reason
       ?? (type === 'claim' ? `${payload.acceptedUnits} units usable, citing ${payload.refs.join(' and ')}` : null)
       ?? payload.task ?? 'Signature, recipient and step verified';
-    this.log(from, `${label(type)} → ${nameOf(to)}`, reason, { tone, message: { type, from, to }, refs: payload.refs ?? [] });
+    this.log(from, `${label(type)} → ${this.nameOf(to)}`, reason, { tone, message: { type, from, to }, refs: payload.refs ?? [] });
     this.memories.get(from)?.sent.push(type);
 
     if (type === 'claim') assignment.claim = frozenCopy(payload);
@@ -193,49 +204,41 @@ export class Job {
     const truth = assessCase(this.records);
     if (truth.status !== 'ok') return; // bad source data is nobody's fault
 
-    const workOk = claimMatches(work.claim, truth);
-    const reviewOk = verdict.result === (workOk ? 'supported' : 'discrepancy')
-      && verdict.expected?.eligiblePaise === truth.eligiblePaise;
-    const evidence = [`${this.records.receipt.id}.deliveredUnits = ${this.records.receipt.deliveredUnits}`, `${this.records.inspection.id}.damagedUnits = ${this.records.inspection.damagedUnits}`];
-    const workChange = this.score(work, workOk, evidence);
-    this.score(review, reviewOk, evidence);
-    this.freezeReplay(work, workOk, workChange, truth, evidence);
+    const { workOk, reviewOk } = judge(work.claim, verdict, truth);
+    const { receipt, inspection } = this.records;
+    const evidence = [`${receipt.id}.deliveredUnits = ${receipt.deliveredUnits}`, `${inspection.id}.damagedUnits = ${inspection.damagedUnits}`];
+    const change = this.score(work, workOk, evidence, [this.records]);
+    this.score(review, reviewOk, evidence, [this.records, work.claim]);
+    this.updateReplay(work, workOk, change, truth, evidence);
 
     if (!workOk) this.failedWorkers.push(work.assigneeId);
     if (!reviewOk) this.close('needs_review', 'The review disagrees with the server’s own check of the records');
     else if (workOk) this.verified = truth;
   }
 
-  score(assignment, ok, evidence) {
+  /** `work` is what was checked: the same work earns credit only once. */
+  score(assignment, ok, evidence, work) {
     const { assigneeId: agentId, skill, id: assignmentId } = assignment;
     assignment.result = ok ? 'success' : 'failure';
-    const change = this.network.ledger.record({ jobId: this.id, assignmentId, agentId, skill, outcome: assignment.result, source: 'verified', evidence });
-    const { name } = this.network.registry.get(agentId);
+    const change = this.network.ledger.record({ jobId: this.id, assignmentId, agentId, skill, outcome: assignment.result, source: 'verified', work: canonical(work), evidence });
     this.network.emit({
-      kind: 'score', actor: 'Network', actorId: null, agentId, action: `${name}’s ${skill} score updated`,
-      reason: ok ? 'Work matches the original records' : 'Work contradicts the original records',
+      kind: 'score', actor: 'Network', actorId: null, agentId,
+      action: `${this.nameOf(agentId)}’s ${skill} score ${change.recorded ? 'updated' : 'unchanged'}`,
+      reason: !change.recorded ? 'Correct, but this exact work already earned its credit' : ok ? 'Work matches the original records' : 'Work contradicts the original records',
       tone: ok ? 'verified' : 'blocked', delta: { skill, before: change.before, after: change.after }, refs: evidence,
     });
     return change;
   }
 
-  /**
-   * Trust Replay data. "After" re-ranks the frozen first selection with only the
-   * reputation numbers changed, so nothing else can explain a new winner.
-   */
-  freezeReplay(work, workOk, change, truth, evidence) {
-    if (this.replay) {
-      if (workOk) this.replay = frozenCopy({ ...this.replay, recovery: { agentId: work.assigneeId, ...change, eligiblePaise: truth.eligiblePaise } });
-      return;
+  updateReplay(work, ok, { before, after }, truth, evidence) {
+    const { selections, ledger } = this.network;
+    if (!this.replay) {
+      const first = selections.find((s) => s.jobId === this.id && s.query.skill === work.skill);
+      const cause = { agentId: work.assigneeId, ok, claim: work.claim, expectedUnits: truth.eligibleUnits, expectedPaise: truth.eligiblePaise, before, after, evidence };
+      this.replay = buildReplay(first, (id) => ledger.standing(id, work.skill), cause);
+    } else if (ok) {
+      this.replay = addRecovery(this.replay, { agentId: work.assigneeId, before, after, eligiblePaise: truth.eligiblePaise });
     }
-    const before = this.network.selections.find((s) => s.jobId === this.id && s.query.skill === work.skill);
-    const candidates = before.candidates.map((c) => ({ ...c, ...this.network.ledger.standing(c.id, work.skill) }));
-    this.replay = frozenCopy({
-      before,
-      after: { ...before, candidates, ...rankCandidates(candidates, before.query) },
-      cause: { agentId: work.assigneeId, ok: workOk, claim: work.claim, expectedUnits: truth.eligibleUnits, expectedPaise: truth.eligiblePaise, before: change.before, after: change.after, evidence },
-      recovery: null,
-    });
   }
 
   finish(actorId, { state, why, refs }) {
@@ -246,45 +249,52 @@ export class Job {
   }
 
   close(state, reason, refs = []) {
-    this.state = state;
-    this.pending = null;
-    this.outcome = frozenCopy({ state, reason, refs, recommendation: state === 'completed' ? this.verified : null });
+    this.end({ state, reason, refs, recommendation: state === 'completed' ? this.verified : null });
     const titles = { completed: 'Recommendation issued', needs_review: 'Needs review', needs_context: 'More detail needed', answered: 'Records opened' };
     this.log(this.requesterId, titles[state], reason, { tone: state === 'completed' ? 'verified' : 'held', refs, kind: 'final' });
+  }
+
+  /** A broken agent ends the job. The error is printed in the terminal, never shown or exported. */
+  fail(actorId, error) {
+    console.error(`${this.nameOf(actorId)} failed:`, error);
+    this.close('needs_review', `${this.nameOf(actorId)} stopped working, so nothing was approved`);
   }
 
   /** Human Stop. Once this returns, nothing else in this job can commit. */
   stop() {
     if (!this.active) return false;
-    this.state = 'stopped';
-    this.pending = null;
-    for (const a of this.assignments.values()) if (a.status === 'open') a.status = 'cancelled';
-    this.outcome = frozenCopy({ state: 'stopped', reason: 'Stopped by a person. Recorded history is kept.', refs: [], recommendation: null });
+    this.end({ state: 'stopped', reason: 'Stopped by a person. Recorded history is kept.', refs: [], recommendation: null });
     this.network.emit({ kind: 'final', actor: 'You', actorId: null, action: 'Stopped the job', reason: 'Pending work cancelled. Late answers will be ignored.', tone: 'blocked' });
+    return true;
+  }
+
+  /** Every ending passes through here: nothing stays open and nobody keeps waiting. */
+  end(outcome) {
+    this.state = outcome.state;
+    this.outcome = frozenCopy(outcome);
+    for (const a of this.assignments.values()) if (a.status === 'open') a.status = 'cancelled';
     this.release?.();
-    return true;
+    this.markEnded();
   }
 
-  hold(pending) {
+  /** Step mode: wait until a person lets this exact message go ahead. */
+  hold(message) {
+    this.holds += 1;
     this.state = 'paused';
-    this.pending = pending;
-    return new Promise((resolve) => {
-      this.release = () => {
-        this.release = null;
-        this.pending = null;
-        if (this.state === 'paused') this.state = 'running';
-        resolve();
-      };
-      this.onHold?.();
-    });
+    this.pending = { id: `${this.network.id}/${this.id}/${this.holds}`, ...message };
+    const { promise, resolve } = Promise.withResolvers();
+    this.release = () => {
+      this.release = null;
+      this.pending = null;
+      if (this.state === 'paused') this.state = 'running';
+      resolve();
+    };
+    this.onHold?.();
+    return promise;
   }
 
-  /** Step mode: let the pending message go ahead. */
-  proceed({ stepMode = this.stepMode } = {}) {
-    if (!this.release) return false;
-    this.stepMode = stepMode;
-    this.release();
-    return true;
+  proceed() {
+    this.release?.();
   }
 
   refuse(actorId, reason) {
@@ -305,13 +315,16 @@ export class Job {
     return [...this.assignments.values()].filter((a) => a.skill === skill);
   }
 
+  nameOf(agentId) {
+    return this.network.registry.get(agentId).name;
+  }
+
   log(actorId, action, reason, extra = {}) {
-    const { name } = this.network.registry.get(actorId);
-    return this.network.emit({ kind: 'action', tone: 'plain', actor: name, actorId, action, reason, jobId: this.id, ...extra });
+    return this.network.emit({ kind: 'action', tone: 'plain', actor: this.nameOf(actorId), actorId, action, reason, jobId: this.id, ...extra });
   }
 
   view() {
     const { id, request, state, stepMode, records, pending, outcome, replay, failedWorkers } = this;
-    return { id, request, state, active: this.active, stepMode, records, pending, outcome, replay, failedWorkers, assignments: [...this.assignments.values()].map((a) => ({ ...a })) };
+    return { id, request, state, active: this.active, stepMode, records, pending, outcome, replay, failedWorkers: [...failedWorkers], assignments: [...this.assignments.values()].map((a) => ({ ...a })) };
   }
 }

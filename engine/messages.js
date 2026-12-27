@@ -10,18 +10,27 @@ export function canonical(value) {
   return JSON.stringify(value ?? null);
 }
 
-// Who may send each message type, to whom, and on which kind of assignment.
+// What each message must contain before anyone acts on it.
+const isText = (value) => typeof value === 'string';
+const isTextList = (value) => Array.isArray(value) && value.every(isText);
+const isClaim = (c) => Number.isSafeInteger(c?.acceptedUnits) && Number.isSafeInteger(c.eligiblePaise) && isTextList(c.refs);
+const isReason = (p) => isText(p.reason) && isTextList(p.refs);
+const isVerdict = (p) => isReason(p)
+  && (p.result === 'unverifiable' || (['supported', 'discrepancy'].includes(p.result) && isClaim(p.expected)));
+const isAnything = () => true;
+
+// Who may send each message, to whom, and on which kind of assignment.
 // A worker holds a "receiving" assignment, so it can never send a verdict.
 const worker = (a) => [a.assigneeId, a.issuerId];
 const issuer = (a) => [a.issuerId, a.assigneeId];
 const ROUTES = {
-  assign: { on: ['receiving'], parties: issuer },
-  claim: { on: ['receiving'], parties: worker },
-  decline: { on: ['receiving'], parties: worker },
-  evidence_request: { on: ['receiving'], parties: worker },
-  review_request: { on: ['review'], parties: issuer },
-  verdict: { on: ['review'], parties: (a, job) => [a.assigneeId, job.requesterId] },
-  accept: { on: ['receiving', 'review'], parties: worker },
+  assign: { on: ['receiving'], parties: issuer, valid: isAnything },
+  claim: { on: ['receiving'], parties: worker, valid: isClaim },
+  decline: { on: ['receiving'], parties: worker, valid: isReason },
+  evidence_request: { on: ['receiving'], parties: worker, valid: isReason },
+  review_request: { on: ['review'], parties: issuer, valid: isAnything },
+  verdict: { on: ['review'], parties: (a, job) => [a.assigneeId, job.requesterId], valid: isVerdict },
+  accept: { on: ['receiving', 'review'], parties: worker, valid: isAnything },
 };
 
 const reject = (code, reason) => ({ ok: false, code, reason });
@@ -39,11 +48,13 @@ export function verifyMessage(envelope, { registry, consumed, job }) {
   if (assignment?.status !== 'open') return reject('no_assignment', 'It does not point to a current assignment, so there is no work to credit.');
   const route = ROUTES[body.type];
   if (!route) return reject('not_evidence', 'Opinions are not evidence. Only checked work is scored.');
-  if (!route.on.includes(assignment.skill)) return reject('wrong_role', `A ${label(body.type).toLowerCase()} is not allowed on a ${assignment.skill} assignment.`);
+  const name = label(body.type).toLowerCase();
+  if (!route.on.includes(assignment.skill)) return reject('wrong_role', `A ${name} is not allowed on a ${assignment.skill} assignment.`);
   const [from, to] = route.parties(assignment, job);
   if (body.from !== from || body.to !== to) return reject('wrong_party', 'The sender or recipient does not belong to this step.');
   if (body.step !== job.step) return reject('stale_step', 'The message belongs to a different step.');
   if (body.type === 'claim' && assignment.claim) return reject('already_claimed', 'A claim was already submitted for this assignment.');
+  if (!route.valid(body.payload ?? {})) return reject('malformed', `The ${name} is incomplete, so it was not used.`);
   return { ok: true };
 }
 

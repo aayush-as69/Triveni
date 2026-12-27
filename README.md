@@ -8,7 +8,7 @@ Built for Dumroo Hackathon 2026, Problem 2. Everything in it is fictional. It ne
 
 ## Run it
 
-Needs Node 22.12 or newer. No API keys. No internet after `npm ci`.
+Needs Node 24, or 22.18 and later. No API keys. No internet after `npm ci`.
 
 ```sh
 npm ci
@@ -22,9 +22,10 @@ npm run dev                   # the app, at http://localhost:5173
 Each scenario command prints what happened, runs its checks, writes `evidence/<name>.json` and exits with an error if any check fails.
 
 ```sh
-npm test
+npm test                      # engine, server and form tests
 npm run lint
 npm run build && npm start    # production build on the same address
+npm run test:browser          # after a build, uses your installed Chrome or Edge
 ```
 
 If port 5173 is busy, set `PORT`. In PowerShell: `$env:PORT=3000; npm run dev`.
@@ -38,7 +39,7 @@ If port 5173 is busy, set `PORT`. In PowerShell: `$env:PORT=3000; npm run dev`.
 | GR-104 | 8 arrived |
 | QC-104 | 1 of those was damaged |
 
-Result: **₹5,600 eligible, ₹2,400 on hold** (₹1,600 missing, ₹800 damaged). Change Delivered to 9 and the answer becomes ₹6,400 and ₹1,600. Missing, conflicting or impossible records give "Needs review", no amount, and no score change.
+Result: **₹5,600 eligible, ₹2,400 on hold** (₹1,600 missing, ₹800 damaged). Change Delivered to 9 and the answer becomes ₹6,400 and ₹1,600. Missing, conflicting or impossible records give "Needs review", no amount, and no score change. Every result lists the records it used.
 
 | Agent | Decides | Can read |
 | --- | --- | --- |
@@ -62,9 +63,9 @@ Mirage loses nothing because an unproven message is not proof of who sent it. Pe
 
 One loop in `engine/job.js` asks whichever agent holds the turn for one action, checks it, and carries it out. It contains no agent names and no fixed order.
 
-| Module | Job |
+| Module in `engine/` | Job |
 | --- | --- |
-| `case.js` | Source rules and all money arithmetic, in whole paise |
+| `case.js` | Source rules, all money arithmetic in whole paise, and the server's own judgement |
 | `agents.js` | Profiles and decision policies |
 | `intent.js` | The learned text classifier |
 | `discovery.js` | Filter and rank partners |
@@ -72,23 +73,25 @@ One loop in `engine/job.js` asks whichever agent holds the turn for one action, 
 | `sources.js` | Permission check on every tool call |
 | `reputation.js` | Append-only outcomes; scores are always derived |
 | `job.js`, `network.js` | Turn loop, commits, Stop, event history |
+| `replay.js` | Trust Replay |
 | `scenarios.js` | Attack fixtures. No other engine file mentions them, and a test enforces that. |
 
-**Trust score.** `50 + 5 × verified successes − 20 × verified failures`, kept between 0 and 100, per skill. It is illustrative, not a probability. It is hard to cheat because:
+**Trust score.** Everyone starts at 50 per skill. A checked success adds 5 and a checked failure takes 20, applied in order and kept between 0 and 100. It is illustrative, not a probability. It is hard to cheat because:
 
 - only work compared with the original records counts
-- each assignment can pay once
+- the same work on the same records earns credit once, so repeating an easy job is worth nothing
+- a failure always costs the full 20, even at 100
 - opinions and self-reviews are worth zero
 - a reviewer cannot share an owner with the requester or the worker
-- the server checks the reviewer too: approving bad work costs the reviewer 20
+- the server checks the reviewer too, down to units and sources: a wrong review costs 20
 
-A failure costs four successes. With a penalty of 5, Swift would still win the next job. See it with `node cli/run.js bad-work --failure-penalty=5`: one check fails, on purpose.
+With a penalty of 5, Swift would still win the next job. See it with `node cli/run.js bad-work --failure-penalty=5`. One check fails, on purpose, and the result is saved to its own file.
 
-**What is learned and what is not.** Scout's request reader is a small TF-IDF nearest-neighbour classifier trained at startup on 27 original phrases in `intent-data.js`. Below 0.4 similarity it abstains and asks. It is a tiny demo model, not a language model. Every other decision is a deterministic rule. No model decides an amount.
+**What is learned and what is not.** Scout's request reader is a small TF-IDF nearest-neighbour classifier trained at startup on 27 original phrases in `intent-data.js`. Below 0.4 similarity it abstains and asks. It is a tiny demo model, not a language model. Every other decision is a deterministic rule, including two that sit in front of the classifier: a request that says not to check, or that names two invoices, gets a question instead of a job. No model decides an amount.
 
-**Stop.** The state is checked before every action and again after every agent answer. After Stop, a late answer is dropped: no event, score or result can follow.
+**Human control.** "Pause before each handover" holds every message between agents except a plain acceptance. Stop ends any job or attack. It is checked before every action and after every agent answer, so a late answer adds no event, score or result. An agent that breaks, or stays silent for 10 seconds, also ends the job safely. Approving is stricter than stopping: "Let it proceed" releases only the exact handover on your screen.
 
-**Reset boundary.** All state lives in one in-memory `Network` object. Reset, or starting an attack, discards it and makes a new one with new keys. Starting another job keeps the history. Restarting the server clears everything.
+**What is kept.** All state lives in memory. Another job keeps the history. An attack starts a fresh network with new keys, and only its latest attempt is kept, so an old pass can never stand in for a stopped run. **Export evidence** downloads the full record of the current network and of each attack. Reset, or restarting the server, clears everything.
 
 ## Trust Replay, an extra feature
 
@@ -97,9 +100,13 @@ The idea came from a reviewer reconstructing how a disputed invoice was handled:
 ## Limits
 
 - One trusted registry in one process holds every key. If it is compromised, so is the network. A real deployment would keep keys with their owners.
+- There is no login. The server listens only on your own computer and refuses other hosts. Do not host it as it is.
 - Colluding owners, or people who falsify the source records, can still produce a wrong answer that looks verified.
 - Owner independence relies on the registry's owner names being true.
 - Someone can still earn trust honestly, then cheat once. Review catches the claim, but only because this job has an objective answer. Subjective work would need another method.
+- Whoever creates the records could create many easy cases to build up a friendly agent.
+- Unusual wording can still be misread. The predicted intent is always shown.
+- The export is a record, not independent proof: it lists the messages but not their signatures.
 - One item, whole units, one currency, no tax or freight.
 - This is not general fraud prevention.
 

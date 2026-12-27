@@ -13,5 +13,5 @@ Setup: `npm run dev`, browser at 1440 px or wider, press **Reset demo**.
 | 5 | Run fake reviews | Five accounts, five stars, no checked work. Zero credit. |
 | 6 | Run bad work | Swift has the best record and claims all ten. Proof reopens the originals and finds seven. Swift drops from 80 to 60. Scout hires Dock instead. |
 | 7 | Trust Replay: Before, then After | Same job, same agents, same rules. Only the scores changed, and the winner did too. |
-| 8 | Set Delivered to 9, start | New evidence, new answer: ₹6,400. |
-| 9 | Pause before each handover, start, Stop | I can inspect any handover and stop it. Nothing happens after that. |
+| 8 | Set Delivered to 9, start | The page says the old result no longer matches. New evidence, new answer: ₹6,400. |
+| 9 | Pause before each handover, start, Stop | I can inspect every handover and stop any run. Nothing happens after that. |
