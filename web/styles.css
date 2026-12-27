@@ -108,7 +108,7 @@ td, th { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--rule); vertical
 .caption strong { display: block; font-size: 20px; white-space: nowrap; }
 .caption strong span { font-weight: 600; color: var(--quiet); }
 /* Little room: what the trust is for, and why the others were passed over, are listed elsewhere. */
-.tight .caption:not(.left) .role, .tight .caption.bench .note { display: none; }
+.tight .caption:not(.left) .role, .tight .caption.bench .note, .tight .stage-title strong + span { display: none; }
 @media (hover: hover) {
   .caption:hover strong { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 }

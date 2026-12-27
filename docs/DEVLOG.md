@@ -136,7 +136,19 @@ What went wrong on the way:
 - **Mistake: errors without WebGL.** Three.js wrote errors to the console on a browser that cannot draw 3D. The page now checks first and shows pictures.
 - **Mistake: skipped pauses left timers running.** The tests passed but took 97 seconds to finish. Skipping and Stop now cancel the pause.
 - **Mistake: files too large.** The first export was 13 MB. Simpler curves and packing brought it to 4.3 MB.
-- **A missing test.** Nothing proved that Skip ahead cannot approve a waiting handover. It could not, and now a test says so.
+- **Mistake: a new speech bubble could appear in a corner for a moment** before it was moved to its speaker. Found while filming the page frame by frame. Words are now placed before anything is painted.
+
+Checks on the finished page, CHECKTIME:
+
+- From a fresh copy on Node 22.18.0 and again on 24.24.0: strict install, lint, 116 of 116 tests, all four scenario commands, build, and 19 of 19 browser checks in Chrome.
+- With the internet cut off: the tests, the bad-work attack and the browser checks still pass.
+- The browser checks also pass with the page slowed 6 times.
+- An accessibility scan (axe) found no violations in 96 states: 16 moments at 1440, 1024, 768 and 390 px, with the 3D team and with still pictures.
+- Every step of every run was measured at eleven screen sizes, 858 states in all. No names collide at the usual laptop, tablet and phone sizes. At 700 px wide, three pairs touch at the edges.
+- Testing the tests: of 32 broken rules, 31 were caught at first. The miss was that nothing proved Skip ahead cannot approve a waiting handover. Of 23 broken page behaviours, 18 were caught at first, because five older checks no longer looked at the right thing on the new page. All gaps were closed, and all 55 are caught.
+- Every step in the rehearsal guide was carried out. A penalty of 5 now fails 15 tests.
+- The demo video was made again. This computer has no graphics card, so the real app was filmed frame by frame.
+- Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
 
 ## Design choices
 

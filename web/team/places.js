@@ -23,7 +23,7 @@ export function spotFor({ at, x = 0, row = 0 }, spread) {
     middle: { x: 0, z: 0, facing: 0 },
     right: { x: spread, z: 0, facing: -26 },
     behind: { x: -spread * 0.50, z: -0.95, facing: 14 },
-    guest: { x: -spread * 0.48, z: -0.30, facing: -24 },
+    guest: { x: -spread * 0.45, z: -0.30, facing: -24 },
     bench: { x: spread * x, z: row ? -0.42 : -1.05, facing: spread * x * -9 },
   }[at];
 }

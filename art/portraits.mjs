@@ -22,6 +22,7 @@ const pictures = await page.evaluate(async (poses) => {
   const canvas = document.createElement('canvas');
   const theatre = new Theatre(canvas, { still: true });
   await theatre.load(Object.keys(poses));
+  theatre.resize(420, 640);
   const shoot = (width, height, fov, aimY, quality) => {
     theatre.renderer.setPixelRatio(1);
     theatre.renderer.setSize(width, height, false);

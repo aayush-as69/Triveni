@@ -158,23 +158,29 @@ function arrange(box, { width, height, alone }, spotOf) {
     bubble.hidden = !spot || (alone && k < bubbles.length - 1);
     if (!spot || bubble.hidden) return;
     const { offsetWidth: wide, offsetHeight: tall } = bubble;
-    const y = Math.max(TITLE_HEIGHT, spot.y - tall + (alone ? -10 : 4));
-    let x;
-    if (alone) {
-      x = Math.min(Math.max(spot.x - wide * 0.38, 10), width - wide - 10);
-      bubble.dataset.side = 'above';
-      bubble.style.setProperty('--tail', `${(spot.x - x).toFixed(1)}px`);
-    } else {
-      // To the side that hides less of anybody's face. Two speakers lean away from each other.
-      const [left, right] = [Math.max(8, spot.x - 38 - wide), spot.x + 38];
-      const half = height * 0.095; // of a head
-      const hides = (from) => heads.reduce((sum, head) => sum + shared(from, from + wide, head.x - half, head.x + half) * shared(y, y + tall, head.y + half * 0.6, head.y + half * 2), 0);
-      const other = spots.find((s, i) => i !== k && s);
-      const crowded = other && Math.abs(other.x - spot.x) < wide + 60;
-      const goesRight = right + wide < width - 8 && (crowded ? spot.x > other.x : hides(right) <= hides(left));
-      bubble.dataset.side = goesRight ? 'right' : 'left';
-      x = goesRight ? right : left;
-    }
-    bubble.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    const other = spots.find((s, i) => i !== k && s);
+    const { side, x } = alone
+      ? { side: 'above', x: Math.min(Math.max(spot.x - wide * 0.38, 10), width - wide - 10) }
+      : bestSide({ spot, other, wide, tall, width, height, heads });
+    bubble.dataset.side = side;
+    bubble.style.setProperty('--tail', `${(spot.x - x).toFixed(1)}px`);
+    bubble.style.transform = `translate(${x.toFixed(1)}px, ${bubbleTop(spot, tall, side).toFixed(1)}px)`;
   });
+}
+
+const bubbleTop = (spot, tall, side) => Math.max(TITLE_HEIGHT, spot.y - tall + (side === 'above' ? -10 : 4));
+
+/** To the side that hides less of anybody. Two speakers lean away from each other. */
+function bestSide({ spot, other, wide, tall, width, height, heads }) {
+  const right = { side: 'right', x: spot.x + 38 };
+  const left = spot.x - 38 - wide > 8 ? { side: 'left', x: spot.x - 38 - wide } : { side: 'above', x: 8 };
+  if (right.x + wide > width - 8) return left;
+  if (other && Math.abs(other.x - spot.x) < wide + 60) return spot.x > other.x ? right : left;
+  const half = height * 0.095; // of a head
+  const hides = ({ side, x }) => heads.reduce((sum, head) => {
+    const top = bubbleTop(spot, tall, side);
+    const down = (from, to) => shared(top, top + tall, head.y + half * from, head.y + half * to);
+    return sum + shared(x, x + wide, head.x - half, head.x + half) * (down(-0.4, 2) + 9 * down(0.6, 2)); // a face matters more than a hat
+  }, 0);
+  return hides(right) <= hides(left) ? right : left;
 }
