@@ -115,7 +115,7 @@ Aayush sent a new direction for the page: a small team of expressive people inst
 
 How it was built:
 
-- **Characters.** Python scripts in `art/` model nine people from simple shapes, give them one shared 32-joint skeleton and 16 movements, and export GLB files through Blender. Nothing was downloaded, and no picture from the concepts is in the app.
+- **Characters.** Python scripts in `art/` model nine people from simple shapes, give them one shared 32-joint skeleton and 16 movements, and export GLB files through Blender. No ready-made models were used, and no picture from the concepts is in the app.
 - **Scene.** `web/team/scene.js` turns engine state into who stands where, in what mood, who holds the invoice and who speaks. It is a plain function, so it has its own tests, and nothing can appear on stage that did not happen.
 - **Words.** Every number in a speech bubble comes from the records or the claim. Tej may boast, but he can only boast the count he really claimed.
 - **Engine.** The rules did not change. Runs now have longer pauses between steps so people can follow, and Skip ahead drops them.
@@ -145,19 +145,19 @@ Checks on the finished page, CHECKTIME:
 - The browser checks also pass with the page slowed 6 times.
 - An accessibility scan (axe) found no violations in 96 states: 16 moments at 1440, 1024, 768 and 390 px, with the 3D team and with still pictures.
 - Every step of every run was measured at eleven screen sizes, 858 states in all. No names collide at the usual laptop, tablet and phone sizes. At 700 px wide, three pairs touch at the edges.
-- Testing the tests: of 32 broken rules, 31 were caught at first. The miss was that nothing proved Skip ahead cannot approve a waiting handover. Of 23 broken page behaviours, 18 were caught at first, because five older checks no longer looked at the right thing on the new page. All gaps were closed, and all 55 are caught.
+- Testing the tests: of 31 broken rules, 30 were caught at first. Nothing proved that Skip ahead cannot approve a waiting handover. It could not, and now a test says so. Of 23 broken page behaviours, 18 were caught at first: five checks did not look closely enough at the new page. All gaps were closed, and all 54 are caught.
 - Every step in the rehearsal guide was carried out. A penalty of 5 now fails 15 tests.
 - The demo video was made again. This computer has no graphics card, so the real app was filmed frame by frame.
 - Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
 
 ## Design choices
 
-- **The real job continues after the impersonation attempt.** Dock therefore reaches 75 by the end. The report measures scores immediately around the attack and says so.
+- **The real job continues after the impersonation attempt.** Daksh therefore reaches 75 by the end. The report measures scores immediately around the attack and says so.
 - **Different arithmetic for each checker.** Worker: delivered minus damaged. Reviewer: billed minus everything held. Server: its own calculation. They share the same validation rules, so a mistake in those rules would affect all three.
-- **Scout has no score.** Nobody independent assigns or checks its part.
+- **Disha has no score.** Nobody independent assigns or checks her part.
 - **Penalty of 20.** At 5, the worker that failed would still win the next job.
 - **Scores are applied in order.** The prompt gave one formula over the totals, limited to 0 and 100 at the end. With that, an agent with 14 successes could fail and still show 100. Applying each outcome in turn gives the same numbers everywhere else in the demo.
-- **What counts as the same work.** For a worker, the same records. For a reviewer, the same records and the same claim, so catching Swift and then confirming Dock are two pieces of work.
+- **What counts as the same work.** For a worker, the same records. For a reviewer, the same records and the same claim, so catching Tej and then confirming Daksh are two pieces of work.
 - **Stopping is easy, approving is exact.** A mistaken Stop costs a rerun. A mistaken approval could let unseen work through.
 
 ## People and AI

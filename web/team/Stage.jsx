@@ -51,7 +51,7 @@ export function Stage({ scene, onSelect, children }) {
         </button>
       ))}
       {speech.map((s, k) => (
-        <p key={s.key} className="bubble" data-says={s.by} data-second={k > 0 || undefined}>
+        <p key={s.key} className="bubble" data-says={s.by} data-beside={scene.speech[1 - k]?.by}>
           <span lang="hi">{s.hi}</span>
           <span>{s.en}</span>
         </p>
@@ -158,7 +158,7 @@ function arrange(box, { width, height, alone }, spotOf) {
     bubble.hidden = !spot || (alone && k < bubbles.length - 1);
     if (!spot || bubble.hidden) return;
     const { offsetWidth: wide, offsetHeight: tall } = bubble;
-    const other = spots.find((s, i) => i !== k && s);
+    const other = spotOf(bubble.dataset.beside)?.head; // who else speaks, now or in a moment
     const { side, x } = alone
       ? { side: 'above', x: Math.min(Math.max(spot.x - wide * 0.38, 10), width - wide - 10) }
       : bestSide({ spot, other, wide, tall, width, height, heads });

@@ -50,6 +50,7 @@ export class Theatre {
     this.actors = new Map();
     this.props = {};
     this.team = null;
+    this.slow = 0; // drawings in a row that took too long
     this.timer = new Timer();
     this.light();
   }
@@ -74,6 +75,7 @@ export class Theatre {
     const fill = new DirectionalLight('#dfe9ff', 0.55);
     fill.position.set(4, 1.6, 4);
     scene.add(key, rim, fill);
+    this.sun = key;
 
     const floor = new Mesh(new PlaneGeometry(14, 6), new ShadowMaterial({ opacity: 0.13, color: '#5a3b22' }));
     floor.rotation.x = -Math.PI / 2;
@@ -302,15 +304,17 @@ export class Theatre {
     this.slow = 0;
   }
 
-  /** On a computer that cannot keep up: fewer pixels first, then poses without movement. */
+  /** On a computer that cannot keep up: fewer pixels, then no long shadows, and poses without movement as a last resort. */
   keepUp(passed) {
-    this.slow = passed > 0.05 ? (this.slow ?? 0) + 1 : 0;
+    this.slow = passed > 0.05 ? this.slow + 1 : 0;
     if (this.slow < 24 || this.still) return;
     this.slow = 0;
     if (this.renderer.getPixelRatio() > 1) {
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(this.view.width, this.view.height, false);
-    } else {
+    } else if (this.sun.castShadow) {
+      this.sun.castShadow = false;
+    } else if (passed > 0.12) {
       this.still = true;
       for (const actor of this.actors.values()) actor.still = true;
       this.show(this.team, { jump: true });

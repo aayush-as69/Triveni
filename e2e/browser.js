@@ -106,6 +106,19 @@ const edit = async (page, name, value) => {
   if (!await page.getByRole('dialog').count()) await button(page, '4 source records').click();
   await field(page, name).fill(value);
 };
+/** A new window size moves the team a moment later. Waits until no name has moved for five frames. */
+const calm = (page) => page.evaluate(() => new Promise((done) => {
+  let last;
+  let same = 0;
+  const look = () => {
+    const now = [...document.querySelectorAll('.caption')].map((caption) => caption.style.transform).join();
+    same = now === last ? same + 1 : 0;
+    last = now;
+    if (same < 5) requestAnimationFrame(look);
+    else done();
+  };
+  look();
+}));
 /** Opens a tab and waits until it is the one on screen. */
 const goTo = async (page, tab) => {
   await link(page, tab).click();
@@ -351,6 +364,7 @@ test('step mode by keyboard: focus finds the prompt, the approval is next, and n
   assert.equal(await focused(page), 'Stop job');
   for (const height of [560, 640, 700, 760, 820]) { // short and tall phones, so that something always starts out under the bar
     await page.setViewportSize({ width: 390, height });
+    await calm(page);
     await page.evaluate(() => scrollTo(0, 0));
     for (const key of [...Array(12).fill('Tab'), ...Array(12).fill('Shift+Tab')]) {
       await page.keyboard.press(key);
