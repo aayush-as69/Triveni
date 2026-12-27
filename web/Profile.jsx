@@ -1,4 +1,17 @@
 import { useEffect, useRef } from 'react';
+import { portrait } from './team/Stage.jsx';
+
+const PERSONALITY = {
+  disha: 'Curious leader who guides everyone',
+  daksh: 'Friendly, skilled and dependable',
+  sakshi: 'Observant, and a little sceptical',
+  tej: 'Fast, impatient and overconfident',
+  dhwani: 'Cheerful and talkative',
+  maya: 'Mysterious and mischievous',
+  samarth: 'Strong and capable',
+  dhruv: 'Calm and reliable',
+  gappu: 'Playful and boastful',
+};
 
 export function Profile({ desk, id, onClose, act }) {
   const dialog = useRef(null);
@@ -24,9 +37,15 @@ export function Profile({ desk, id, onClose, act }) {
       <div>
         <div className="profile-actions">
           <button type="button" onClick={() => dialog.current.close()}>Close</button>
-          {desk.busy && <button type="button" className="stop" onClick={() => act('stop')}>Stop</button>}
+          {desk.busy && <button type="button" className="stop" onClick={() => act('stop')}>Stop job</button>}
         </div>
-        <h2 id="profile-title">{agent.name}</h2>
+        <div className="profile-head">
+          {portrait(id) && <img src={portrait(id)} alt="" width="104" height="104" />}
+          <div>
+            <h2 id="profile-title">{agent.name} {agent.hindi && <span lang="hi">{agent.hindi}</span>}</h2>
+            {PERSONALITY[id] && <p className="hint">{PERSONALITY[id]}</p>}
+          </div>
+        </div>
         <p>{agent.bio}</p>
         <dl>
           <div><dt>Owner</dt><dd>{agent.owner}</dd></div>
@@ -35,7 +54,7 @@ export function Profile({ desk, id, onClose, act }) {
           <div><dt>Allowed tools</dt><dd>{agent.tools.length ? agent.tools.map((t) => <code key={t}>{t}</code>) : 'None'}</dd></div>
         </dl>
         <h3>Trust by skill</h3>
-        {agent.role === 'requester' ? <p>Scout is not scored. Nobody independent checks its part, so it earns nothing for it.</p> : agent.skills.length === 0 ? <p>This account offers no skill.</p> : (
+        {agent.role === 'requester' ? <p>Disha is not scored. Nobody independent checks her part, so she earns nothing for it.</p> : agent.skills.length === 0 ? <p>This account offers no skill.</p> : (
           <table>
             <thead><tr><th scope="col">Skill</th><th scope="col" className="number">Score</th><th scope="col" className="number">Verified</th><th scope="col" className="number">Failed</th></tr></thead>
             <tbody>{agent.skills.map((s) => <tr key={s}><td>{s}</td><td className="number">{agent.standing[s].score}</td><td className="number">{agent.standing[s].successes}</td><td className="number">{agent.standing[s].failures}</td></tr>)}</tbody>

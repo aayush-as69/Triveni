@@ -5,7 +5,7 @@ import { buildCase, SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 import { Network } from '../engine/network.js';
 import { prepareScenario, SCENARIOS } from '../engine/scenarios.js';
 
-const EXERCISES = Object.entries(SCENARIOS).filter(([id]) => id !== 'clean').map(([id, { title, short, tried }]) => ({ id, title, short, tried }));
+const EXERCISES = Object.entries(SCENARIOS).filter(([id]) => id !== 'clean').map(([id, { title, actor, short, tried }]) => ({ id, title, actor, short, tried }));
 const HIREABLE = ['worker', 'reviewer'];
 
 /** An error the person may read, with the HTTP status that fits it. */
@@ -17,7 +17,7 @@ export class RequestError extends Error {
 }
 
 export class Desk {
-  constructor({ pace = 350 } = {}) {
+  constructor({ pace = 540 } = {}) {
     this.pace = pace;
     this.reset();
   }
@@ -77,6 +77,11 @@ export class Desk {
     }
     const jobStopped = network?.job?.stop();
     if (exercise && !jobStopped) network.emit({ kind: 'final', actor: 'You', actorId: null, action: 'Stopped the exercise', reason: 'Nothing more will be sent.', tone: 'blocked' });
+  }
+
+  /** Drops the pauses that let people follow. Every check still runs. */
+  hurry() {
+    this.network.hurry();
   }
 
   /** Releases one handover, and only the exact one the person was shown. */

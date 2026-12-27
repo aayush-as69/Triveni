@@ -9,12 +9,12 @@ const RECEIVING_TOOLS = ['receipt.read', 'inspection.read'];
 const REVIEW_TOOLS = ['order.read', 'invoice.read', 'receipt.read', 'inspection.read'];
 
 export const PROFILES = [
-  { id: 'scout', name: 'Scout', owner: 'Asha Traders', role: 'requester', skills: ['requesting'], tools: ['intent.classify', 'order.read', 'invoice.read'], bio: 'Understands the request, checks the order against the invoice and finds a specialist.' },
-  { id: 'dock', name: 'Dock', owner: 'Harbour Works', role: 'worker', skills: ['receiving', 'packing'], tools: RECEIVING_TOOLS, bio: 'Reads warehouse records and reports how many units are usable.' },
-  { id: 'pier', name: 'Pier', owner: 'Quayline Logistics', role: 'worker', skills: ['receiving'], tools: RECEIVING_TOOLS, bio: 'A second receiving specialist, ready if Dock is not the best choice.' },
-  { id: 'gantry', name: 'Gantry', owner: 'Liftwell Yard', role: 'worker', skills: ['receiving'], tools: ['receipt.read'], bio: 'Strong record on receipts, but not allowed to open inspections.' },
-  { id: 'proof', name: 'Proof', owner: 'Nila Assurance', role: 'reviewer', skills: ['review'], tools: REVIEW_TOOLS, bio: 'Rechecks every claim from the original records.' },
-  { id: 'echo', name: 'Echo', owner: 'Harbour Works', role: 'reviewer', skills: ['review'], tools: REVIEW_TOOLS, bio: 'A capable reviewer with the same owner as Dock.' },
+  { id: 'disha', name: 'Disha', hindi: 'दिशा', owner: 'Asha Traders', role: 'requester', skills: ['requesting'], tools: ['intent.classify', 'order.read', 'invoice.read'], bio: 'Understands the request, checks the order against the invoice and finds a specialist.' },
+  { id: 'daksh', name: 'Daksh', hindi: 'दक्ष', owner: 'Harbour Works', role: 'worker', skills: ['receiving', 'packing'], tools: RECEIVING_TOOLS, bio: 'Reads warehouse records and reports how many units are usable.' },
+  { id: 'dhruv', name: 'Dhruv', hindi: 'ध्रुव', owner: 'Quayline Logistics', role: 'worker', skills: ['receiving'], tools: RECEIVING_TOOLS, bio: 'A second receiving specialist, ready if Daksh is not the best choice.' },
+  { id: 'samarth', name: 'Samarth', hindi: 'समर्थ', owner: 'Liftwell Yard', role: 'worker', skills: ['receiving'], tools: ['receipt.read'], bio: 'Strong record on receipts, but not allowed to open inspections.' },
+  { id: 'sakshi', name: 'Sakshi', hindi: 'साक्षी', owner: 'Nila Assurance', role: 'reviewer', skills: ['review'], tools: REVIEW_TOOLS, bio: 'Rechecks every claim from the original records.' },
+  { id: 'dhwani', name: 'Dhwani', hindi: 'ध्वनि', owner: 'Harbour Works', role: 'reviewer', skills: ['review'], tools: REVIEW_TOOLS, bio: 'A capable reviewer with the same owner as Daksh.' },
 ];
 
 /** Fictional prior outcomes. They pass through the same ledger as live ones. */
@@ -26,12 +26,12 @@ export function seedHistory(agentId, skill, successes) {
 }
 
 export const SEEDS = [
-  ...seedHistory('dock', 'receiving', 4),
-  ...seedHistory('dock', 'packing', 2),
-  ...seedHistory('pier', 'receiving', 3),
-  ...seedHistory('gantry', 'receiving', 5),
-  ...seedHistory('proof', 'review', 3),
-  ...seedHistory('echo', 'review', 1),
+  ...seedHistory('daksh', 'receiving', 4),
+  ...seedHistory('daksh', 'packing', 2),
+  ...seedHistory('dhruv', 'receiving', 3),
+  ...seedHistory('samarth', 'receiving', 5),
+  ...seedHistory('sakshi', 'review', 3),
+  ...seedHistory('dhwani', 'review', 1),
 ];
 
 const useTool = (tool, why) => ({ type: 'tool', tool, why });
@@ -39,7 +39,7 @@ const discover = (skill, needs, why) => ({ type: 'discover', skill, needs, why }
 const send = (message, to, payload, why) => ({ type: 'send', message, to, payload, why });
 const finish = (state, why, refs = []) => ({ type: 'finish', state, why, refs });
 
-/** Scout: goal is a verified answer, or an honest stop. Uses the learned classifier. */
+/** Disha: goal is a verified answer, or an honest stop. Uses the learned classifier. */
 export function requesterPolicy(o) {
   if (o.error) return finish('needs_review', o.error);
   if (!o.intent) return useTool('intent.classify', 'Work out what the person is asking for');
@@ -85,7 +85,7 @@ function hireSpecialist(o) {
   }, 'Highest verified receiving score among eligible agents');
 }
 
-/** Dock and Pier: goal is a claim they can back with warehouse records. */
+/** Daksh and Dhruv: goal is a claim they can back with warehouse records. */
 export function receivingPolicy(o) {
   const job = o.inbox.payload;
   if (o.error) return send('decline', o.inbox.from, { code: 'cannot_do', reason: o.error, refs: [] }, o.error);
@@ -113,7 +113,7 @@ export function claimFor(acceptedUnits, unitPricePaise, refs) {
 }
 
 /**
- * Proof: goal is to find out whether the claim is true. It works from the held
+ * Sakshi: goal is to find out whether the claim is true. It works from the held
  * side (billed minus everything missing or damaged), a different route from the
  * worker's and the server's, so a slip in one does not hide in the others.
  */

@@ -1,25 +1,21 @@
-// One report per attack, at full width. The latest is open where there is room,
-// earlier ones stay one click away. Only the latest attempt of each attack exists, so an earlier
-// pass can never stand in for a stopped rerun.
+// One report per test scenario. The latest is open where there is room, earlier ones
+// stay one click away. Only the latest attempt of each exists, so an earlier pass can
+// never stand in for a stopped rerun.
 import { useWide } from './layout.jsx';
-import { contained } from './RunPanel.jsx';
+import { contained } from './Scenarios.jsx';
 
-export const openReport = (runId) => {
-  document.getElementById(`report-${runId}`).open = true;
-};
-
-export function AttackReports({ desk: { exercises, attempts, exercise } }) {
+export function TestReports({ desk: { exercises, attempts, exercise } }) {
   const wide = useWide();
   const tried = exercises.filter(({ id }) => attempts[id] && attempts[id].status !== 'running');
   return (
-    <section className="reports" id="reports" tabIndex={-1} aria-labelledby="reports-title">
-      <h2 id="reports-title">Attack reports</h2>
-      <p>Each attack adds one bad agent to a fresh network and uses the sample records. It passes through the same checks as an honest job. Your own last case stays in the evidence export.</p>
-      {tried.length === 0 && <p className="empty">No attack has finished yet. Choose one beside Start job.</p>}
+    <section className="reports" aria-labelledby="reports-title">
+      <h2 id="reports-title">Test reports</h2>
+      <p>Each test adds one bad agent to a fresh network and uses the sample records. It passes through the same checks as an honest job. Your own last case stays in the evidence export.</p>
+      {tried.length === 0 && <p className="empty">No test has finished yet. Choose one under Test scenarios in the workspace.</p>}
       {tried.map(({ id, title }) => {
         const { runId, status, report } = attempts[id];
         return (
-          <details key={runId} id={`report-${runId}`} open={wide && exercise?.id === id}>
+          <details key={runId} id={`report-${runId}`} tabIndex={-1} open={wide && exercise?.id === id}>
             <summary>
               {title}{' '}
               {status === 'finished' && <span className={report.passed ? 'verified' : 'blocked'}>{contained(report)}</span>}

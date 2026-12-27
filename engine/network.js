@@ -1,6 +1,7 @@
 // One isolated network: registry, ledger, event history and jobs, all in memory.
 // Resetting means throwing this object away and making a new one.
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Registry } from './registry.js';
 import { Ledger } from './reputation.js';
 import { rankCandidates } from './discovery.js';
@@ -10,20 +11,40 @@ import { PROFILES, SEEDS, POLICIES } from './agents.js';
 import { Job } from './job.js';
 
 export class Network {
-  /** `pace` slows the show down for people. `patience` is how long an agent may take to answer. */
+  /**
+   * `pace` slows the show down for people: how many milliseconds one beat lasts.
+   * `patience` is how long an agent may take to answer.
+   */
   constructor({ extraProfiles = [], extraSeeds = [], policies = {}, rules, pace = 0, patience = 10_000 } = {}) {
     this.id = randomUUID().slice(0, 8);
     this.registry = new Registry([...PROFILES, ...extraProfiles]);
     this.ledger = new Ledger(rules);
     for (const seed of [...SEEDS, ...extraSeeds]) this.ledger.record(seed);
     this.policies = policies;
-    this.pace = pace;
+    this.usualPace = pace;
     this.patience = patience;
     this.events = [];
     this.jobs = [];
     this.selections = [];
     this.consumed = new Set();
     this.messageCount = 0;
+    this.takeTime();
+  }
+
+  /** Goes back to the usual pace, after an earlier run was hurried. */
+  takeTime() {
+    const { promise, resolve } = Promise.withResolvers();
+    this.pace = this.usualPace;
+    this.hurried = promise;
+    this.hurry = () => {
+      this.pace = 0;
+      resolve();
+    };
+  }
+
+  /** A pause for the people watching. Skipping it changes no check and no result. */
+  async pause(beats) {
+    if (this.pace) await Promise.race([sleep(this.pace * beats), this.hurried]);
   }
 
   get job() {
@@ -36,7 +57,8 @@ export class Network {
 
   startJob({ request, records, stepMode = false }) {
     if (this.job?.active) throw new Error('A job is already running');
-    const job = new Job(this, { id: `JOB-${this.jobs.length + 1}`, request, records, requesterId: 'scout', stepMode });
+    this.takeTime();
+    const job = new Job(this, { id: `JOB-${this.jobs.length + 1}`, request, records, requesterId: 'disha', stepMode });
     this.jobs.push(job);
     job.done = job.run();
     return job;

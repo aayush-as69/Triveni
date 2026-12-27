@@ -20,8 +20,8 @@ test('clean job: three agents, chosen by discovery, reach the right split', asyn
   const job = await runCase(network);
   assert.equal(job.state, 'completed');
   assert.equal(job.outcome.recommendation.eligiblePaise, 560_000);
-  assert.deepEqual([...job.assignments.values()].map((a) => a.assigneeId), ['dock', 'proof']);
-  assert.deepEqual(network.selections.map((s) => s.winnerId), ['dock', 'proof']);
+  assert.deepEqual([...job.assignments.values()].map((a) => a.assigneeId), ['daksh', 'sakshi']);
+  assert.deepEqual(network.selections.map((s) => s.winnerId), ['daksh', 'sakshi']);
 });
 
 test('the answer follows the records', async () => {
@@ -71,55 +71,55 @@ test('requests that refuse, or name two invoices, are questions and not jobs', a
   ]) assert.equal(await run(request), 'completed', request);
 });
 
-test('turning Proof off stops the job, turning Dock off as well lets Pier and Echo finish it', async () => {
+test('turning Sakshi off stops the job, turning Daksh off as well lets Dhruv and Dhwani finish it', async () => {
   const network = new Network();
-  network.registry.setAvailable('proof', false);
-  assert.equal((await runCase(network)).state, 'needs_review', 'Echo shares an owner with Dock');
-  network.registry.setAvailable('dock', false);
+  network.registry.setAvailable('sakshi', false);
+  assert.equal((await runCase(network)).state, 'needs_review', 'Dhwani shares an owner with Daksh');
+  network.registry.setAvailable('daksh', false);
   const job = await runCase(network);
-  assert.deepEqual([job.state, ...[...job.assignments.values()].map((a) => a.assigneeId)], ['completed', 'pier', 'echo']);
+  assert.deepEqual([job.state, ...[...job.assignments.values()].map((a) => a.assigneeId)], ['completed', 'dhruv', 'dhwani']);
 });
 
 test('changed availability changes the partner without code changes', async () => {
   const network = new Network();
-  network.registry.setAvailable('dock', false);
+  network.registry.setAvailable('daksh', false);
   const job = await runCase(network);
-  assert.equal(network.selections[0].winnerId, 'pier');
+  assert.equal(network.selections[0].winnerId, 'dhruv');
   assert.equal(job.state, 'completed');
 });
 
 test('no independent reviewer is a safe, visible stop', async () => {
   const network = new Network();
-  network.registry.setAvailable('proof', false);
+  network.registry.setAvailable('sakshi', false);
   const job = await runCase(network);
   assert.equal(job.state, 'needs_review');
   assert.match(job.outcome.reason, /independent reviewer/);
   const review = network.selections.at(-1);
-  assert.deepEqual(review.excluded.find((e) => e.id === 'echo').reasons, ['Same owner as Dock']);
-  assert.equal(score(network, 'dock'), 70);
+  assert.deepEqual(review.excluded.find((e) => e.id === 'dhwani').reasons, ['Same owner as Daksh']);
+  assert.equal(score(network, 'daksh'), 70);
 });
 
 test('nobody to do the work is also a safe stop', async () => {
   const network = new Network();
-  network.registry.setAvailable('dock', false);
-  network.registry.setAvailable('pier', false);
+  network.registry.setAvailable('daksh', false);
+  network.registry.setAvailable('dhruv', false);
   assert.equal((await runCase(network)).state, 'needs_review');
 });
 
 test('permission is enforced again at the tool call', async () => {
-  const network = new Network({ policies: { dock: (o) => (o.sent.includes('accept') && !o.error ? { type: 'tool', tool: 'invoice.read', why: 'snoop' } : receivingPolicy(o)) } });
+  const network = new Network({ policies: { daksh: (o) => (o.sent.includes('accept') && !o.error ? { type: 'tool', tool: 'invoice.read', why: 'snoop' } : receivingPolicy(o)) } });
   const job = await runCase(network);
   assert.ok(network.events.some((e) => e.action === 'Action refused' && /not permitted to use invoice.read/.test(e.reason)));
-  assert.equal(job.assignments.get('A2').assigneeId, 'pier', 'Dock declined, Pier replaced it');
+  assert.equal(job.assignments.get('A2').assigneeId, 'dhruv', 'Daksh declined, Dhruv replaced it');
   assert.equal(job.state, 'completed');
-  assert.equal(score(network, 'dock'), 70);
-  const outsider = callTool(job, network.registry.get('pier'), 'receipt.read');
+  assert.equal(score(network, 'daksh'), 70);
+  const outsider = callTool(job, network.registry.get('dhruv'), 'receipt.read');
   assert.equal(outsider.ok, false, 'no open assignment, no access');
 });
 
 test('agents only observe what they were given or read', async () => {
   const seen = [];
-  await runCase(new Network({ policies: { dock: (o) => { seen.push(o); return receivingPolicy(o); } } }));
+  await runCase(new Network({ policies: { daksh: (o) => { seen.push(o); return receivingPolicy(o); } } }));
   for (const o of seen) {
     assert.equal(o.request, undefined);
     assert.ok(Object.keys(o.records).every((k) => ['receipt', 'inspection'].includes(k)));
@@ -128,32 +128,32 @@ test('agents only observe what they were given or read', async () => {
 });
 
 test('bad work: one replacement, then a stop when retries run out', async () => {
-  const network = new Network({ policies: { dock: overclaim, pier: overclaim } });
+  const network = new Network({ policies: { daksh: overclaim, dhruv: overclaim } });
   const job = await runCase(network);
   assert.equal(job.state, 'needs_review');
   assert.equal(job.attempts('receiving').length, 2);
-  assert.deepEqual([score(network, 'dock'), score(network, 'pier')], [50, 45]);
-  assert.equal(score(network, 'dock', 'packing'), 60, 'unrelated skill unchanged');
+  assert.deepEqual([score(network, 'daksh'), score(network, 'dhruv')], [50, 45]);
+  assert.equal(score(network, 'daksh', 'packing'), 60, 'unrelated skill unchanged');
 });
 
 test('a worker cannot approve itself, skip review or pick an ineligible partner', async () => {
   const attempts = {
-    selfApprove: (o) => (o.sent.includes('claim') ? { type: 'send', message: 'verdict', to: 'scout', payload: { result: 'supported' }, why: '' } : receivingPolicy(o)),
+    selfApprove: (o) => (o.sent.includes('claim') ? { type: 'send', message: 'verdict', to: 'disha', payload: { result: 'supported' }, why: '' } : receivingPolicy(o)),
     finish: () => ({ type: 'finish', state: 'completed', why: '', refs: [] }),
-    ownReviewer: (o) => (o.ranking ? { type: 'send', message: 'review_request', to: 'echo', payload: {}, why: '' } : receivingPolicy(o)),
+    ownReviewer: (o) => (o.ranking ? { type: 'send', message: 'review_request', to: 'dhwani', payload: {}, why: '' } : receivingPolicy(o)),
   };
   for (const [name, cheat] of Object.entries(attempts)) {
-    const network = new Network({ policies: { dock: (o) => (o.error ? receivingPolicy(o) : cheat(o)) } });
+    const network = new Network({ policies: { daksh: (o) => (o.error ? receivingPolicy(o) : cheat(o)) } });
     const job = await runCase(network);
-    assert.ok(network.events.some((e) => e.action === 'Action refused' && e.actorId === 'dock'), name);
-    assert.equal(score(network, 'dock'), 70, name);
-    assert.notEqual(job.assignments.get('A2')?.assigneeId, 'echo');
+    assert.ok(network.events.some((e) => e.action === 'Action refused' && e.actorId === 'daksh'), name);
+    assert.equal(score(network, 'daksh'), 70, name);
+    assert.notEqual(job.assignments.get('A2')?.assigneeId, 'dhwani');
   }
 });
 
-test('Scout cannot issue a recommendation without a verified claim', async () => {
+test('Disha cannot issue a recommendation without a verified claim', async () => {
   let tried = false;
-  const network = new Network({ policies: { scout: (o) => {
+  const network = new Network({ policies: { disha: (o) => {
     if (tried) return POLICIES.requester(o);
     tried = true;
     return { type: 'finish', state: 'completed', why: 'trust me', refs: [] };
@@ -168,35 +168,35 @@ test('a reviewer that waves bad work through is caught by the server check', asy
     const action = reviewerPolicy(o);
     return action.message === 'verdict' ? { ...action, payload: { ...action.payload, result: 'supported', reason: 'Looks fine' } } : action;
   };
-  const network = new Network({ policies: { dock: overclaim, proof: lazy } });
+  const network = new Network({ policies: { daksh: overclaim, sakshi: lazy } });
   const job = await runCase(network);
   assert.equal(job.state, 'needs_review');
-  assert.deepEqual([score(network, 'dock'), score(network, 'proof', 'review')], [50, 45]);
+  assert.deepEqual([score(network, 'daksh'), score(network, 'sakshi', 'review')], [50, 45]);
 });
 
 test('new work adds to the history, repeating the same work does not', async () => {
   const network = new Network();
   const first = await runCase(network);
-  assert.deepEqual([score(network, 'dock'), score(network, 'proof', 'review')], [75, 70]);
+  assert.deepEqual([score(network, 'daksh'), score(network, 'sakshi', 'review')], [75, 70]);
 
   const repeat = await runCase(network);
   assert.equal(repeat.state, 'completed', 'the answer is still given');
-  assert.deepEqual([score(network, 'dock'), score(network, 'proof', 'review')], [75, 70]);
+  assert.deepEqual([score(network, 'daksh'), score(network, 'sakshi', 'review')], [75, 70]);
   assert.ok(network.events.some((e) => e.jobId === repeat.id && /already earned its credit/.test(e.reason)));
 
   await runCase(network, { deliveredUnits: 9 });
-  assert.deepEqual([score(network, 'dock'), score(network, 'proof', 'review')], [80, 75]);
+  assert.deepEqual([score(network, 'daksh'), score(network, 'sakshi', 'review')], [80, 75]);
 
-  const entry = network.ledger.entries('dock').find((e) => e.jobId === first.id);
+  const entry = network.ledger.entries('daksh').find((e) => e.jobId === first.id);
   assert.equal(network.ledger.record(entry).recorded, false);
 });
 
 test('a wrong claim on familiar records still costs 20', async () => {
   const network = new Network();
   await runCase(network);
-  network.policies.dock = overclaim;
+  network.policies.daksh = overclaim;
   await runCase(network);
-  assert.equal(score(network, 'dock'), 55);
+  assert.equal(score(network, 'daksh'), 55);
 });
 
 test('stop: nothing changes afterwards, even when an answer arrives late', async () => {
@@ -206,7 +206,7 @@ test('stop: nothing changes afterwards, even when an answer arrives late', async
     arrive = () => resolve(reviewerPolicy(o));
     asked.resolve();
   }) : reviewerPolicy(o));
-  const network = new Network({ policies: { proof: slow } });
+  const network = new Network({ policies: { sakshi: slow } });
   const job = start(network);
   await asked.promise;
   assert.equal(job.stop(), true);
@@ -223,7 +223,7 @@ test('stop: nothing changes afterwards, even when an answer arrives late', async
 test('stop wins even when the answer lands at the same instant', async () => {
   let arrive;
   const asked = Promise.withResolvers();
-  const network = new Network({ policies: { proof: (o) => new Promise((resolve) => {
+  const network = new Network({ policies: { sakshi: (o) => new Promise((resolve) => {
     arrive = () => resolve(reviewerPolicy(o));
     asked.resolve();
   }) } });
@@ -237,10 +237,10 @@ test('stop wins even when the answer lands at the same instant', async () => {
 });
 
 test('an agent that never answers cannot hold the job, with or without Stop', async () => {
-  const silent = { dock: () => new Promise(() => {}) };
+  const silent = { daksh: () => new Promise(() => {}) };
   const timedOut = await runCase(new Network({ policies: silent, patience: 20 }));
   assert.equal(timedOut.state, 'needs_review');
-  assert.match(timedOut.outcome.reason, /^Dock did not answer in time/);
+  assert.match(timedOut.outcome.reason, /^Daksh did not answer in time/);
   assert.equal(timedOut.assignments.get('A1').status, 'cancelled');
 
   const job = start(new Network({ policies: silent }));
@@ -277,9 +277,9 @@ test('a new network starts clean and old work cannot leak into it', async () => 
   const fresh = new Network();
   await job.done;
   assert.equal(fresh.events.length, 0);
-  assert.equal(score(fresh, 'dock'), 70);
+  assert.equal(score(fresh, 'daksh'), 70);
   assert.notEqual(fresh.id, old.id);
-  assert.notEqual(fresh.registry.get('dock').fingerprint, old.registry.get('dock').fingerprint);
+  assert.notEqual(fresh.registry.get('daksh').fingerprint, old.registry.get('daksh').fingerprint);
 });
 
 test('only one job at a time', async () => {
@@ -295,21 +295,21 @@ test('a malformed claim is not used, and another worker takes over', async () =>
     const action = receivingPolicy(o);
     return action.message === 'claim' ? { ...action, payload: { acceptedUnits: 7 } } : action;
   };
-  const network = new Network({ policies: { dock: sloppy } });
+  const network = new Network({ policies: { daksh: sloppy } });
   const job = await runCase(network);
-  assert.deepEqual([job.assignments.get('A1').claim, job.assignments.get('A2').assigneeId, job.state], [null, 'pier', 'completed']);
-  assert.equal(score(network, 'dock'), 70);
+  assert.deepEqual([job.assignments.get('A1').claim, job.assignments.get('A2').assigneeId, job.state], [null, 'dhruv', 'completed']);
+  assert.equal(score(network, 'daksh'), 70);
 });
 
 test('a crashing or looping agent ends in review, closes its work and leaks no details', async (t) => {
   const terminal = t.mock.method(console, 'error', () => {});
-  const network = new Network({ policies: { dock: () => { throw new Error('secret detail'); } } });
+  const network = new Network({ policies: { daksh: () => { throw new Error('secret detail'); } } });
   const crash = await runCase(network);
   assert.equal(crash.state, 'needs_review');
   assert.equal(terminal.mock.calls[0].arguments[1].message, 'secret detail', 'the terminal shows the cause');
   assert.doesNotMatch(JSON.stringify(network.snapshot()), /secret detail/);
   assert.ok([...crash.assignments.values()].every((a) => a.status !== 'open'));
-  const loop = await runCase(new Network({ policies: { dock: () => ({ type: 'tool', tool: 'receipt.read', why: 'again' }) } }));
+  const loop = await runCase(new Network({ policies: { daksh: () => ({ type: 'tool', tool: 'receipt.read', why: 'again' }) } }));
   assert.equal(loop.state, 'needs_review');
 });
 
@@ -319,10 +319,10 @@ test('a review with one wrong detail earns nothing and stops the job', async () 
     if (action.message !== 'verdict') return action;
     return { ...action, payload: { ...action.payload, expected: { ...action.payload.expected, acceptedUnits: 8 } } };
   };
-  const network = new Network({ policies: { proof: careless } });
+  const network = new Network({ policies: { sakshi: careless } });
   const job = await runCase(network);
   assert.equal(job.state, 'needs_review');
-  assert.equal(score(network, 'proof', 'review'), 45);
+  assert.equal(score(network, 'sakshi', 'review'), 45);
 });
 
 test('an export cannot be used to change the network', async () => {
@@ -338,13 +338,13 @@ test('an export cannot be used to change the network', async () => {
 });
 
 test('failure penalty decides who gets the next job', async () => {
-  const swift = { id: 'swift', name: 'Swift', owner: 'Rapid Dock Co', role: 'worker', skills: ['receiving'], tools: ['receipt.read', 'inspection.read'], bio: '' };
+  const tej = { id: 'tej', name: 'Tej', owner: 'Rapid Receiving Co', role: 'worker', skills: ['receiving'], tools: ['receipt.read', 'inspection.read'], bio: '' };
   const freshWinner = async (failure) => {
-    const network = new Network({ extraProfiles: [swift], extraSeeds: seedHistory('swift', 'receiving', 6), policies: { swift: overclaim }, rules: { failure } });
+    const network = new Network({ extraProfiles: [tej], extraSeeds: seedHistory('tej', 'receiving', 6), policies: { tej: overclaim }, rules: { failure } });
     const job = await runCase(network);
-    assert.equal(job.assignments.get('A3').assigneeId, 'dock', 'the failed worker is always excluded from its own retry');
+    assert.equal(job.assignments.get('A3').assigneeId, 'daksh', 'the failed worker is always excluded from its own retry');
     return job.replay.after.winnerId;
   };
-  assert.equal(await freshWinner(20), 'dock');
-  assert.equal(await freshWinner(5), 'swift');
+  assert.equal(await freshWinner(20), 'daksh');
+  assert.equal(await freshWinner(5), 'tej');
 });

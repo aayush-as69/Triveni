@@ -8,7 +8,7 @@ export default [
   { ignores: ['dist/', 'evidence/', 'node_modules/'] },
   js.configs.recommended,
   { languageOptions: { globals: globals.node } },
-  { files: ['e2e/**/*.js'], languageOptions: { globals: everywhere } },
+  { files: ['e2e/**/*.js', 'art/**/*.mjs'], languageOptions: { globals: everywhere } },
   {
     files: ['web/**/*.{js,jsx}'],
     languageOptions: { globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },

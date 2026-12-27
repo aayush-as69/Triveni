@@ -1,6 +1,6 @@
-// The four source records, editable. Text stays text until the server checks it.
+// The four source records, editable, in a drawer beside the stage. Until a check has
+// run, the open box on stage follows the counts. Text stays text until the server reads it.
 import { toForm, toInputs } from './draft.js';
-import { Fold } from './layout.jsx';
 
 const EXAMPLES = [
   ['Short and damaged', {}],
@@ -10,9 +10,31 @@ const EXAMPLES = [
   ['More arrived than ordered', { deliveredUnits: 12, damagedUnits: 0 }],
 ];
 
-export function Records({ form, sample, setForm, disabled, stale }) {
-  const examples = EXAMPLES.map(([label, change]) => [label, toForm({ ...sample, ...change })]);
-  const current = examples.findIndex(([, example]) => JSON.stringify(example) === JSON.stringify(form));
+const formsFor = (sample) => EXAMPLES.map(([label, change]) => [label, toForm({ ...sample, ...change })]);
+const matching = (forms, form) => forms.findIndex(([, example]) => JSON.stringify(example) === JSON.stringify(form));
+
+/** The name of the example on screen, or that the counts are the person's own. */
+export const caseName = (form, sample) => formsFor(sample)[matching(formsFor(sample), form)]?.[0] ?? 'Your own counts';
+
+export function RecordsDrawer({ drawer, ...props }) {
+  const close = () => drawer.current.close();
+  return (
+    <dialog ref={drawer} className="drawer" aria-labelledby="records-title" onClick={(e) => { if (e.target === drawer.current) close(); }}>
+      <div>
+        <div className="drawer-head">
+          <h2 id="records-title">Source records</h2>
+          <button type="button" onClick={close}>Close</button>
+        </div>
+        <Records {...props} />
+        <button type="submit" form="run-form" className="primary" disabled={props.disabled}>Check this case</button>
+      </div>
+    </dialog>
+  );
+}
+
+function Records({ form, sample, setForm, disabled }) {
+  const examples = formsFor(sample);
+  const current = matching(examples, form);
   const inputs = toInputs(form);
   const set = (key, value) => setForm({ ...form, [key]: value });
   const field = (key, label, unit) => {
@@ -32,23 +54,17 @@ export function Records({ form, sample, setForm, disabled, stale }) {
     );
   };
   return (
-    <section className="records" aria-labelledby="records-title">
-      <div className="records-head">
-        <h2 id="records-title">Source records</h2>
-        <select aria-label="Example case" value={current} disabled={disabled} onChange={(e) => setForm(examples[e.target.value][1])}>
-          {examples.map(([label], n) => <option key={label} value={n}>{label}</option>)}
-          {current === -1 && <option value={-1}>Your own counts</option>}
-        </select>
-      </div>
-      <Fold summary="Edit the 4 records">
-        <p className="item">USB-C hub, one item, prices in rupees</p>
-        <Slip id="PO-104" title="Purchase order">{field('orderedUnits', 'Ordered', 'units')}{field('orderPricePaise', 'Unit price', '₹')}</Slip>
-        <Slip id="INV-104" title="Invoice">{field('billedUnits', 'Billed', 'units')}{field('invoicePricePaise', 'Unit price', '₹')}</Slip>
-        <Slip id="GR-104" title="Goods receipt" missing={form.receiptMissing} onMissing={(v) => set('receiptMissing', v)} disabled={disabled}>{field('deliveredUnits', 'Delivered', 'units')}</Slip>
-        <Slip id="QC-104" title="Inspection" missing={form.inspectionMissing} onMissing={(v) => set('inspectionMissing', v)} disabled={disabled}>{field('damagedUnits', 'Damaged', 'units')}</Slip>
-      </Fold>
-      {stale && <button type="submit" form="run-form" className="primary recheck">Check the changed case</button>}
-    </section>
+    <div className="records">
+      <select aria-label="Example case" value={current} disabled={disabled} onChange={(e) => setForm(examples[e.target.value][1])}>
+        {examples.map(([label], n) => <option key={label} value={n}>{label}</option>)}
+        {current === -1 && <option value={-1}>Your own counts</option>}
+      </select>
+      <p className="hint">USB-C hub, one item, prices in rupees</p>
+      <Slip id="PO-104" title="Purchase order">{field('orderedUnits', 'Ordered', 'units')}{field('orderPricePaise', 'Unit price', '₹')}</Slip>
+      <Slip id="INV-104" title="Invoice">{field('billedUnits', 'Billed', 'units')}{field('invoicePricePaise', 'Unit price', '₹')}</Slip>
+      <Slip id="GR-104" title="Goods receipt" missing={form.receiptMissing} onMissing={(v) => set('receiptMissing', v)} disabled={disabled}>{field('deliveredUnits', 'Delivered', 'units')}</Slip>
+      <Slip id="QC-104" title="Inspection" missing={form.inspectionMissing} onMissing={(v) => set('inspectionMissing', v)} disabled={disabled}>{field('damagedUnits', 'Damaged', 'units')}</Slip>
+    </div>
   );
 }
 

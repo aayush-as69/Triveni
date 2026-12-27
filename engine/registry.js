@@ -38,8 +38,8 @@ export class Registry {
 
   /** Public profile data, safe to export or show. */
   profiles() {
-    return [...this.#agents.values()].map(({ id, name, owner, role, bio, skills, tools, fingerprint }) => ({
-      id, name, owner, role, bio, skills, tools, fingerprint, available: !this.#unavailable.has(id),
+    return [...this.#agents.values()].map(({ id, name, hindi, owner, role, bio, skills, tools, fingerprint }) => ({
+      id, name, hindi, owner, role, bio, skills, tools, fingerprint, available: !this.#unavailable.has(id),
     }));
   }
 }

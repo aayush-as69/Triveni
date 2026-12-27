@@ -10,6 +10,17 @@ export function buildReplay(before, standingOf, cause) {
   return frozenCopy({ before, after, cause, recovery: null });
 }
 
+/**
+ * The same ranking again, had a failure cost something else. It answers "what if"
+ * on the page. The engine never uses it to choose anybody.
+ */
+export function whatIf({ after, cause }, failure) {
+  const { min, max } = after.rules;
+  const score = Math.min(max, Math.max(min, cause.before - failure));
+  const candidates = after.candidates.map((c) => (c.id === cause.agentId ? { ...c, score } : c));
+  return { ...after, candidates, ...rankCandidates(candidates, after.query) };
+}
+
 /** What really happened next. Kept apart from the comparison above. */
 export function addRecovery(replay, recovery) {
   return frozenCopy({ ...replay, recovery });

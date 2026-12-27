@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { RequestError } from './desk.js';
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
 const MAX_BODY = 10_000;
 const THIS_COMPUTER = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
@@ -14,6 +14,7 @@ const READS = {
 const ACTIONS = {
   '/api/job': (desk, body) => desk.startJob(body),
   '/api/stop': (desk) => desk.stop(),
+  '/api/hurry': (desk) => desk.hurry(),
   '/api/proceed': (desk, body) => desk.proceed(body),
   '/api/exercise': (desk, body) => desk.startExercise(body),
   '/api/availability': (desk, body) => desk.setAvailable(body),

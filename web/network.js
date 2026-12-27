@@ -1,24 +1,21 @@
-// What the network picture says, worked out only from engine state: who holds the
-// turn, who was chosen, whose claim was rejected, who took over, how each score
-// moved, and which messages were refused at the door.
+// Who stands where in the network, worked out only from engine state: who was chosen
+// for each job, whose claim was rejected, who took over, who was passed over and why,
+// and how each score moved.
 import { rupees } from '../engine/case.js';
 
 const LANES = [
-  { role: 'requester', skill: 'requesting', label: 'Requester' },
-  { role: 'worker', skill: 'receiving', label: 'Receiving specialist' },
-  { role: 'reviewer', skill: 'review', label: 'Independent reviewer' },
+  { role: 'requester', skill: 'requesting' },
+  { role: 'worker', skill: 'receiving' },
+  { role: 'reviewer', skill: 'review' },
 ];
 
-export function describeNetwork({ agents, job, events, selections }) {
+/** One entry each for the coordinator, the workers and the reviewers. */
+export function describeLanes({ agents, job, events, selections }) {
   const here = events.filter((e) => e.jobId === (job?.id ?? null));
-  return {
-    lanes: LANES.map((lane) => describeLane(lane, { agents, job, here, selections })),
-    refused: here.filter((e) => e.refused).map((e) => ({ seq: e.seq, name: e.actor, type: e.refused.type, as: e.refused.as })),
-    handover: latestHandover(job, here),
-  };
+  return LANES.map((lane) => describeLane(lane, { agents, job, here, selections }));
 }
 
-function describeLane({ role, skill, label }, { agents, job, here, selections }) {
+function describeLane({ role, skill }, { agents, job, here, selections }) {
   const work = job?.assignments.filter((a) => a.skill === skill) ?? [];
   const selection = selections.findLast((s) => s.query.skill === skill);
   const chosenId = role === 'requester' ? agents.find((a) => a.role === role).id : work.at(-1)?.assigneeId;
@@ -37,14 +34,14 @@ function describeLane({ role, skill, label }, { agents, job, here, selections })
     else if (!agent.available) note = 'Unavailable';
     else if (reason) note = shortReason(reason);
     return {
-      id: agent.id, name: agent.name, chosen, failed, working, waiting: working && Boolean(job.pending), note,
+      id: agent.id, name: agent.name, chosen, failed, note,
       score: role === 'requester' ? null : agent.standing[skill].score,
       change: scoreChange(here, agent.id),
     };
   }).sort((a, b) => b.score - a.score);
 
   return {
-    role, label,
+    role,
     chosen: all.find((a) => a.chosen) ?? null,
     failed: all.filter((a) => a.failed && !a.chosen),
     others: all.filter((a) => !a.failed && !a.chosen),
@@ -56,17 +53,9 @@ function scoreChange(here, agentId) {
   return moves.length ? moves.at(-1).delta.after - moves[0].delta.before : 0;
 }
 
-/** The message waiting for a person, or the last one that was delivered. */
-function latestHandover(job, here) {
-  if (!job?.active) return null;
-  if (job.pending) return { from: job.pending.actorId, to: job.pending.to, type: job.pending.message, waiting: true, id: job.pending.id };
-  const event = here.findLast((e) => e.message);
-  return event ? { ...event.message, waiting: false, id: event.seq } : null;
-}
-
 export const signed = (change) => (change > 0 ? `+${change}` : `−${Math.abs(change)}`);
 
-/** Short form of an exclusion reason for tight spaces. */
+/** Short form of an exclusion reason, for under a name. */
 function shortReason(reason) {
   if (reason.startsWith('Not permitted')) return 'No permission';
   if (reason.startsWith('Same owner')) return 'Same owner';

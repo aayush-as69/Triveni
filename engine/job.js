@@ -1,7 +1,6 @@
 // One job. The loop asks whichever agent holds the turn for an action, checks
 // that action against the rules, and carries it out. It contains no agent names
 // and no fixed order of steps: agents decide who acts next by who they message.
-import { setTimeout as sleep } from 'node:timers/promises';
 import { assessCase, judge } from './case.js';
 import { callTool } from './sources.js';
 import { addRecovery, buildReplay } from './replay.js';
@@ -12,6 +11,8 @@ const MAX_ACTIONS = 60;
 const MAX_RECEIVING_ATTEMPTS = 2; // the first worker plus one replacement
 const OPENS_ASSIGNMENT = { assign: 'receiving', review_request: 'review' };
 const KEEPS_TURN = new Set(['accept', 'claim']);
+// How long people get to follow each step, in beats.
+const BEATS = { tool: 1.7, discover: 2.2, assign: 4.4, accept: 1.5, claim: 2.8, review_request: 4.4, verdict: 3.4, decline: 3, evidence_request: 3 };
 const FINAL_STATES = new Set(['completed', 'needs_review', 'needs_context', 'answered']);
 
 const freshMemory = () => ({ inbox: null, records: {}, intent: null, ranking: null, sent: [], error: null, claim: null });
@@ -42,14 +43,16 @@ export class Job {
   async run() {
     this.turnId = this.requesterId;
     this.log(this.turnId, 'Job started', this.request);
+    let beat = 1;
     for (let n = 0; n < MAX_ACTIONS && this.active; n += 1) {
-      if (this.network.pace) await sleep(this.network.pace);
+      await Promise.race([this.network.pause(beat), this.ended]);
       if (!this.active) break;
       const actorId = this.turnId;
       try {
         const action = await this.ask(actorId);
         if (!this.active) break; // the job ended while the agent was thinking
         this.turnId = await this.perform(actorId, action);
+        beat = BEATS[action.message ?? action.type] ?? 1;
       } catch (error) {
         if (this.active) this.fail(actorId, error);
       }
@@ -98,10 +101,10 @@ export class Job {
     if (result.slot === 'intent') {
       memory.intent = result.value;
       const { intent, confidence, abstained } = result.value;
-      this.log(actorId, `Used ${tool}`, `${why}. Predicted “${intent}” at ${Math.round(confidence * 100)}% similarity${abstained ? ', below the threshold' : ''}.`, { intent: result.value });
+      this.log(actorId, `Used ${tool}`, `${why}. Predicted “${intent}” at ${Math.round(confidence * 100)}% similarity${abstained ? ', below the threshold' : ''}.`, { tool, intent: result.value });
     } else {
       memory.records[result.kind] = result.value;
-      this.log(actorId, `Used ${tool}`, result.value ? why : `No ${result.kind} record exists`, { refs: result.value ? [result.value.id] : [], tone: result.value ? 'plain' : 'held' });
+      this.log(actorId, `Used ${tool}`, result.value ? why : `No ${result.kind} record exists`, { tool, refs: result.value ? [result.value.id] : [], tone: result.value ? 'plain' : 'held' });
     }
     return actorId;
   }
@@ -114,7 +117,7 @@ export class Job {
     const ruledOut = excluded.filter((e) => candidates.find((c) => c.id === e.id).skills.includes(skill)).length;
     const entry = this.log(actorId, `Asked the network for ${skill}`, winner
       ? `${why}. ${winner.name} leads ${eligibleIds.length} eligible with ${winner.score}; ${ruledOut} ruled out.`
-      : `${why}. Nobody qualifies.`, { tone: winner ? 'plain' : 'held' });
+      : `${why}. Nobody qualifies.`, { found: { skill, winnerId }, tone: winner ? 'plain' : 'held' });
     this.network.selections.push(frozenCopy({ ...selection, seq: entry.seq, jobId: this.id, byId: actorId }));
     return actorId;
   }
@@ -174,7 +177,7 @@ export class Job {
     const reason = payload.reason
       ?? (type === 'claim' ? `${payload.acceptedUnits} units usable, citing ${payload.refs.join(' and ')}` : null)
       ?? payload.task ?? 'Signature, recipient and step verified';
-    this.log(from, `${label(type)} → ${this.nameOf(to)}`, reason, { tone, message: { type, from, to }, refs: payload.refs ?? [] });
+    this.log(from, `${label(type)} → ${this.nameOf(to)}`, reason, { tone, message: { type, from, to }, ...(payload.result && { result: payload.result }), refs: payload.refs ?? [] });
     this.memories.get(from)?.sent.push(type);
 
     if (type === 'claim') assignment.claim = frozenCopy(payload);
@@ -325,7 +328,10 @@ export class Job {
   }
 
   view() {
-    const { id, request, state, stepMode, records, pending, outcome, replay, failedWorkers } = this;
+    const { id, request, stepMode, records, outcome, replay, failedWorkers } = this;
+    // An exercise that uses the holds itself is not waiting for a person.
+    const pending = this.onHold ? null : this.pending;
+    const state = this.state === 'paused' && !pending ? 'running' : this.state;
     return { id, request, state, active: this.active, turnId: this.active ? this.turnId : null, stepMode, records, pending, outcome, replay, failedWorkers: [...failedWorkers], assignments: [...this.assignments.values()].map((a) => ({ ...a })) };
   }
 }

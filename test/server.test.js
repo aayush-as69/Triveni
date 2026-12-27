@@ -73,7 +73,7 @@ test('a missing record or an unreadable count is a review, not an error', async 
     assert.equal((await post('/api/job', withInputs(change))).status, 200);
     const state = await settle();
     assert.equal(state.job.state, 'needs_review');
-    assert.equal(state.agents.find((a) => a.id === 'dock').standing.receiving.score, 70);
+    assert.equal(state.agents.find((a) => a.id === 'daksh').standing.receiving.score, 70);
   }
 });
 
@@ -176,11 +176,11 @@ test('proceed releases only the handover the person was shown', async (t) => {
 
 test('only workers and reviewers can be switched off', async (t) => {
   const { post, get } = await serve(t);
-  for (const body of [{ id: 'scout', available: false }, { id: 'nobody', available: false }, { id: 'dock', available: 'no' }, {}]) {
+  for (const body of [{ id: 'disha', available: false }, { id: 'nobody', available: false }, { id: 'daksh', available: 'no' }, {}]) {
     assert.equal((await post('/api/availability', body)).status, 400, JSON.stringify(body));
   }
-  assert.equal((await post('/api/availability', { id: 'dock', available: false })).status, 200);
-  assert.equal((await get()).agents.find((a) => a.id === 'dock').available, false);
+  assert.equal((await post('/api/availability', { id: 'daksh', available: false })).status, 200);
+  assert.equal((await get()).agents.find((a) => a.id === 'daksh').available, false);
 });
 
 test('bad requests get a clear answer and never stop the server', async (t) => {
@@ -245,4 +245,33 @@ test('an idle answer stays small however many jobs came before', async (t) => {
   await work(99);
   assert.ok(size() < afterOne + 500, `${afterOne} then ${size()} bytes`);
   assert.equal(desk.evidence().networks[0].jobs.length, 100, 'the export still has everything');
+});
+
+test('skipping ahead drops the pauses, not the checks, and only for the run on screen', async (t) => {
+  const { desk, get, post, settle } = await serve(t, 60_000); // at this pace nothing would ever finish by itself
+  for (const id of ['bad-work', 'reviews', 'impersonation']) {
+    await post('/api/exercise', { id });
+    assert.equal((await get()).busy, true);
+    await post('/api/hurry');
+    assert.equal((await settle()).attempts[id].report.passed, true, id);
+  }
+  await post('/api/job', { request });
+  await post('/api/hurry');
+  assert.equal((await settle()).job.outcome.recommendation.eligiblePaise, 560_000);
+  await post('/api/job', { request });
+  await sleep(30);
+  assert.equal((await get()).busy, true, 'the next run is back at the usual pace');
+  desk.stop();
+});
+
+test('an exercise that holds messages itself never asks a person to approve them', async (t) => {
+  const { get, post, until } = await serve(t, 20);
+  await post('/api/exercise', { id: 'impersonation' });
+  const seen = [];
+  await until((s) => {
+    seen.push([s.job?.state, s.job?.pending]);
+    return !s.busy;
+  });
+  assert.ok(seen.length > 5 && seen.every(([state, pending]) => state !== 'paused' && !pending));
+  assert.equal((await get()).attempts.impersonation.report.passed, true);
 });

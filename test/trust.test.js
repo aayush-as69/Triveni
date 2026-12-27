@@ -74,30 +74,30 @@ test('canonical form ignores key order but not values', () => {
   assert.notEqual(canonical({ a: 1 }), canonical({ a: '1' }));
 });
 
-/** A real job held just before Dock's claim, so message checks run on live state. */
+/** A real job held just before Daksh's claim, so message checks run on live state. */
 async function heldAtClaim() {
   const network = new Network();
   const job = network.startJob({ request: SAMPLE_REQUEST, records: buildCase(), stepMode: true });
   await new Promise((resolve) => {
     job.onHold = () => (job.pending.message === 'claim' ? resolve() : job.proceed());
   });
-  const body = { id: 'T-1', jobId: job.id, assignmentId: 'A1', step: job.step, from: 'dock', to: 'scout', type: 'claim', payload: claimFor(7, 80_000, ['GR-104', 'QC-104']) };
+  const body = { id: 'T-1', jobId: job.id, assignmentId: 'A1', step: job.step, from: 'daksh', to: 'disha', type: 'claim', payload: claimFor(7, 80_000, ['GR-104', 'QC-104']) };
   return { network, job, body };
 }
 
 test('identity is the deciding check: same message, wrong key rejected, right key accepted', async () => {
   const { network, job, body } = await heldAtClaim();
-  assert.equal(network.receive(network.registry.signAs('pier', body)).code, 'identity_mismatch');
-  assert.equal(network.ledger.standing('dock', 'receiving').score, 70);
-  assert.equal(network.receive(network.registry.signAs('dock', body)).ok, true);
-  assert.equal(network.receive(network.registry.signAs('dock', body)).code, 'duplicate');
+  assert.equal(network.receive(network.registry.signAs('dhruv', body)).code, 'identity_mismatch');
+  assert.equal(network.ledger.standing('daksh', 'receiving').score, 70);
+  assert.equal(network.receive(network.registry.signAs('daksh', body)).ok, true);
+  assert.equal(network.receive(network.registry.signAs('daksh', body)).code, 'duplicate');
   job.stop();
 });
 
 test('changing any signed field breaks the message', async () => {
   const { network, job, body } = await heldAtClaim();
-  const good = network.registry.signAs('dock', body);
-  const edits = { id: 'T-2', jobId: 'JOB-9', assignmentId: 'A9', step: 99, to: 'proof', type: 'decline', payload: claimFor(10, 80_000, []) };
+  const good = network.registry.signAs('daksh', body);
+  const edits = { id: 'T-2', jobId: 'JOB-9', assignmentId: 'A9', step: 99, to: 'sakshi', type: 'decline', payload: claimFor(10, 80_000, []) };
   for (const [field, value] of Object.entries(edits)) {
     assert.equal(network.receive({ ...good, [field]: value }).code, 'identity_mismatch', field);
   }
@@ -108,14 +108,14 @@ test('changing any signed field breaks the message', async () => {
 test('properly signed messages still need the right assignment, party, step and type', async () => {
   const { network, job, body } = await heldAtClaim();
   const as = (id, change) => network.receive(network.registry.signAs(id, { ...body, id: `T-${JSON.stringify(change)}`, ...change })).code;
-  assert.equal(as('dock', { assignmentId: 'A7' }), 'no_assignment');
-  assert.equal(as('dock', { jobId: 'JOB-7' }), 'no_assignment');
-  assert.equal(as('pier', { from: 'pier' }), 'wrong_party');
-  assert.equal(as('dock', { to: 'proof' }), 'wrong_party');
-  assert.equal(as('dock', { step: 0 }), 'stale_step');
-  assert.equal(as('dock', { type: 'rating' }), 'not_evidence');
+  assert.equal(as('daksh', { assignmentId: 'A7' }), 'no_assignment');
+  assert.equal(as('daksh', { jobId: 'JOB-7' }), 'no_assignment');
+  assert.equal(as('dhruv', { from: 'dhruv' }), 'wrong_party');
+  assert.equal(as('daksh', { to: 'sakshi' }), 'wrong_party');
+  assert.equal(as('daksh', { step: 0 }), 'stale_step');
+  assert.equal(as('daksh', { type: 'rating' }), 'not_evidence');
   job.stop();
-  assert.equal(as('dock', { step: job.step, id: 'T-after-stop' }), 'no_assignment');
+  assert.equal(as('daksh', { step: job.step, id: 'T-after-stop' }), 'no_assignment');
 });
 
 test('an incomplete claim is refused before it is used', async () => {
@@ -123,10 +123,10 @@ test('an incomplete claim is refused before it is used', async () => {
   const good = body.payload;
   const bad = [undefined, {}, { ...good, acceptedUnits: '7' }, { ...good, eligiblePaise: 1.5 }, { ...good, refs: undefined }, { ...good, refs: [1] }];
   for (const [n, payload] of bad.entries()) {
-    assert.equal(network.receive(network.registry.signAs('dock', { ...body, id: `T-bad-${n}`, payload })).code, 'malformed', JSON.stringify(payload));
+    assert.equal(network.receive(network.registry.signAs('daksh', { ...body, id: `T-bad-${n}`, payload })).code, 'malformed', JSON.stringify(payload));
   }
   assert.equal(job.assignments.get('A1').claim, null);
-  assert.equal(network.receive(network.registry.signAs('dock', body)).ok, true, 'the step was not used up');
+  assert.equal(network.receive(network.registry.signAs('daksh', body)).ok, true, 'the step was not used up');
   job.stop();
 });
 
