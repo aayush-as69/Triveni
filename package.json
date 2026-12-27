@@ -1,0 +1,33 @@
+{
+  "name": "triveni",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Three agents. One verified decision. A small trust network for AI agents.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node server/index.js --dev",
+    "start": "node server/index.js",
+    "demo": "node cli/run.js clean",
+    "attack:impersonation": "node cli/run.js impersonation",
+    "attack:reviews": "node cli/run.js reviews",
+    "attack:bad-work": "node cli/run.js bad-work",
+    "test": "node --test",
+    "lint": "eslint .",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@fontsource/mukta": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}
