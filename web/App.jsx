@@ -103,7 +103,7 @@ function Desk({ desk, error, act, dismiss }) {
       </header>
 
       <main data-seen={`${networkId}:${desk.events.length}`}>{/* the state on screen, for the browser checks */}
-        <StatusBar desk={desk} error={error} act={act} dismiss={dismiss} startedFrom={startedFrom} />
+        <StatusBar desk={desk} title={scene.title} error={error} act={act} dismiss={dismiss} startedFrom={startedFrom} />
 
         <section id="workspace" hidden={tab !== 'workspace'} tabIndex={-1} aria-label="Workspace">
           <RunPanel busy={busy} draft={draft} setDraft={setDraft} sample={defaults.inputs} stepMode={stepMode} setStepMode={setStepMode} onStart={start} onRecords={() => drawer.current.showModal()} />

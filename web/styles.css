@@ -99,13 +99,16 @@ td, th { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--rule); vertical
 .stage-title { position: absolute; z-index: 3; top: 10px; left: 24px; right: 24px; display: flex; gap: 4px 18px; align-items: baseline; pointer-events: none; }
 .stage-title h2 { flex: none; font-size: 27px; font-weight: 700; line-height: 1.25; }
 .stage-title p { color: var(--quiet); }
+.stage-title:not(.final) p:not(.sr-only) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* in full under Evidence */
 .stage-title p strong { margin-right: 10px; color: var(--ink); font-weight: 600; }
-.caption { position: absolute; z-index: 2; top: 6px; left: 0; min-height: 0; width: max-content; max-width: 190px; padding: 0 8px 2px; border: 0; border-radius: 8px; background: none; line-height: 1.25; text-align: center; will-change: transform; }
+.caption { --below: 6px; position: absolute; z-index: 2; top: var(--below); left: 0; min-height: 0; width: max-content; max-width: 190px; padding: 0 8px 2px; border: 0; border-radius: 8px; background: none; line-height: 1.25; text-align: center; will-change: transform; }
 .caption:active:not(:disabled) { transform: none; }
-.caption.middle { top: 20px; } /* below the legs of the stool */
+.caption.middle { --below: 18px; } /* under the legs of the stool */
 .caption::before { content: ''; position: absolute; z-index: -1; inset: -300px 0 0; } /* the character itself can be pressed too */
 .caption strong { display: block; font-size: 20px; white-space: nowrap; }
 .caption strong span { font-weight: 600; color: var(--quiet); }
+/* Little room: what the trust is for, and why the others were passed over, are listed elsewhere. */
+.tight .caption:not(.left) .role, .tight .caption.bench .note { display: none; }
 @media (hover: hover) {
   .caption:hover strong { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 }
@@ -118,15 +121,15 @@ td, th { padding: 7px 12px 7px 0; border-bottom: 1px solid var(--rule); vertical
 .caption.bad .note { color: var(--red); }
 .caption.bench { font-size: 14px; background: rgb(251 245 234 / .84); }
 .caption.bench strong { font-size: 15px; }
-.caption.bench strong span, .caption.bench .role { display: none; }
+.caption.bench strong span, .caption:is(.bench, .behind) .role { display: none; }
 .caption.bench .note { font-size: 14px; font-weight: 400; color: var(--quiet); }
 .caption.behind { font-size: 15px; }
 .caption.behind strong { font-size: 17px; }
-.caption img { position: absolute; bottom: calc(100% - 14px); left: 50%; height: calc(clamp(410px, 100dvh - 392px, 580px) * .80); width: auto; transform: translateX(-50%); pointer-events: none; }
-.caption.bench img { height: calc(clamp(410px, 100dvh - 392px, 580px) * .70); }
+/* A picture shows 1.83 units of the world, from just below the floor. --scale is the size of one unit. */
+.caption img { --tall: calc(1.828px * var(--scale)); position: absolute; bottom: calc(100% + var(--below) - var(--tall) * .062); left: 50%; height: var(--tall); width: auto; max-width: none; transform: translateX(-50%); pointer-events: none; }
 .live .caption img { display: none; }
 
-.bubble { position: absolute; z-index: 4; top: 0; left: 0; width: max-content; max-width: 262px; padding: 9px 16px 10px; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgb(70 45 20 / .16), 0 8px 22px -8px rgb(70 45 20 / .28); line-height: 1.35; will-change: transform; }
+.bubble { position: absolute; z-index: 4; top: 0; left: 0; width: max-content; max-width: 330px; padding: 9px 16px 10px; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgb(70 45 20 / .16), 0 8px 22px -8px rgb(70 45 20 / .28); line-height: 1.35; will-change: transform; }
 .bubble span { display: block; }
 .bubble [lang] { font-size: 18px; font-weight: 600; }
 .bubble span + span { margin-top: 1px; font-size: 15px; color: var(--quiet); }
@@ -309,10 +312,10 @@ summary .hint { font-weight: 400; }
   .records-button { padding-inline: 14px; }
   .stage { height: clamp(430px, 100dvh - 330px, 520px); }
   .stage-title { left: 16px; right: 16px; display: block; }
-  .stage-title h2 { font-size: 26px; }
+  .stage-title h2 { font-size: clamp(19px, 6.4vw, 26px); }
   .stage-title:not(.final) p { display: none; } /* the bubble and the bar already say it */
   .stage-title p { font-size: 15px; line-height: 1.35; }
-  .bubble { max-width: min(282px, 100% - 20px); }
+  .bubble { max-width: min(318px, 100% - 20px); }
   .stars { right: 16px; top: auto; bottom: 12px; }
   .passed-over { display: none; } /* listed under Evidence */
   .result { padding: 14px 18px 16px; }

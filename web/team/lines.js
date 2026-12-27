@@ -97,14 +97,14 @@ function choosing({ skill, winnerId }, { me, who, leadId, again }) {
   return again ? line(`अब ${hindi} से कहती हूँ।`, `I will ask ${name} instead.`) : line(`${hindi} इस काम के लिए सही ${fits(winnerId, 'रहेगा', 'रहेगी')}।`, `${name} is right for this.`);
 }
 
-function verdict(result, { me, records: { receipt, inspection, invoice }, claim }) {
+function verdict(result, { me, records: { receipt, inspection }, claim }) {
   if (result === 'unverifiable') return line(`इन रिकॉर्ड से पक्का नहीं कह ${fits(me, 'सकता', 'सकती')}।`, 'These records do not settle it.');
   const usable = receipt.deliveredUnits - inspection.damagedUnits;
   if (result === 'supported') return line(`मूल रिकॉर्ड देख लिए। ${usable} ही सही है।`, `I checked the originals. ${usable} ${usable === 1 ? 'unit is' : 'units are'} usable.`);
   if (claim.acceptedUnits === usable) return line('रुको! ये हिसाब रिकॉर्ड से मेल नहीं खाता।', 'Wait! This does not match the records.');
   const n = inspection.damagedUnits;
   return n > 0
-    ? line(`रुको! ${receipt.deliveredUnits} आए, और उनमें ${n} ख़राब भी ${are(n)}। ${claim.acceptedUnits} नहीं, ${usable}!`, `Wait! ${receipt.deliveredUnits} of ${invoice.units} arrived, and ${n} ${n === 1 ? 'is' : 'are'} damaged. That is ${usable}, not ${claim.acceptedUnits}!`)
+    ? line(`रुको! ${receipt.deliveredUnits} आए, उनमें भी ${n} ख़राब। ${claim.acceptedUnits} नहीं, ${usable}!`, `Wait! ${receipt.deliveredUnits} arrived, ${n} of them damaged. That is ${usable}, not ${claim.acceptedUnits}!`)
     : line(`रुको! सिर्फ़ ${receipt.deliveredUnits} आए हैं। ${claim.acceptedUnits} नहीं, ${usable}!`, `Wait! Only ${receipt.deliveredUnits} arrived. That is ${usable}, not ${claim.acceptedUnits}!`);
 }
 

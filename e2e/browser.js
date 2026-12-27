@@ -240,6 +240,23 @@ test('all three test scenarios run from the first screen, and the change of winn
   assert.deepEqual(page.problems, []);
 });
 
+test('on a phone, a scenario started from further down brings the team into view, one person at a time', async (t) => {
+  const page = await fresh(t, PHONE, SLOW);
+  await button(page, scenario['bad-work']).scrollIntoViewIfNeeded();
+  assert.ok(await page.evaluate(() => document.querySelector('.stage').getBoundingClientRect().top < 0), 'the team starts out of sight');
+  await press(page, scenario['bad-work']);
+  await page.waitForFunction(() => {
+    const { top, bottom } = document.querySelector('.stage').getBoundingClientRect();
+    return top >= 0 && bottom <= document.querySelector('.bar').getBoundingClientRect().top;
+  });
+  await saying(page, 'Counting the delivery');
+  const { x, width } = await caption(page, 'Tej').boundingBox();
+  assert.ok(Math.abs(x + width / 2 - PHONE.width / 2) < 12, 'whoever is working stands in the middle');
+  await button(page, 'Stop job').click();
+  await settled(page);
+  assert.equal(await headline(page), 'Stopped');
+});
+
 test('the penalty slider answers "what if" without touching the network', async (t) => {
   const page = await fresh(t);
   await run(page, scenario['bad-work']);

@@ -76,6 +76,7 @@ export class Desk {
       attempt.abort.abort();
     }
     const jobStopped = network?.job?.stop();
+    network?.hurry(); // nobody has to wait out a pause any more
     if (exercise && !jobStopped) network.emit({ kind: 'final', actor: 'You', actorId: null, action: 'Stopped the exercise', reason: 'Nothing more will be sent.', tone: 'blocked' });
   }
 

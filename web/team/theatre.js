@@ -1,6 +1,6 @@
 // The 3D stage. It is told who stands where, in what mood and who has the paper,
 // and it makes that true with walking, turning and handing over. It never decides
-// what happens: every change comes from describeTeam(), which reads engine events.
+// what happens: every change comes from describeScene(), which reads engine events.
 import {
   CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, NeutralToneMapping, NoColorSpace,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, RepeatWrapping, Scene, ShadowMaterial, TextureLoader, Timer, Vector3, WebGLRenderer,
@@ -10,14 +10,10 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import gsap from 'gsap';
 import { Actor } from './actor.js';
+import { EYE, spotFor, toScreen, viewFor } from './places.js';
 
 const MODELS = import.meta.glob('./models/*.glb', { query: '?url', import: 'default', eager: true });
 const FABRICS = import.meta.glob('./fabric/*.png', { query: '?url', import: 'default', eager: true });
-
-// How much of the world fits from the bottom edge to the top, and which height is in the middle.
-const WIDE = { tall: 2.62, middle: 0.77 };
-const SOLO = { tall: 2.60, middle: 0.86 }; // one character, with room above for words
-const CAMERA_FAR = 9;
 
 // How each kind of surface takes the light. `map` is a fabric texture.
 const SURFACES = {
@@ -38,21 +34,6 @@ const SURFACES = {
 // Which hand holds the paper in each mood. In the others the hands are busy.
 const PAPER_HAND = { read: 'R', give: 'R', talk: 'R', ask: 'R', idle: 'R', take: 'L', me: 'L' };
 
-/** Where a place in the scene is on the floor. `spread` is the distance between neighbours. */
-export function spotFor({ at, slot = 0, row = 0 }, spread) {
-  if (at === 'bench') {
-    const x = spread * MathUtils.lerp(-1, 1.12, slot);
-    return { x, z: row ? -0.42 : -1.05, facing: -x * 9 };
-  }
-  return {
-    left: { x: -spread, z: 0, facing: 26 },
-    middle: { x: 0, z: 0, facing: 0 },
-    right: { x: spread, z: 0, facing: -26 },
-    behind: { x: -spread * 0.54, z: -0.95, facing: 14 },
-    guest: { x: -spread * 0.48, z: -0.30, facing: -24 },
-  }[at];
-}
-
 export class Theatre {
   constructor(canvas, { still = false, onFrame } = {}) {
     this.still = still;
@@ -65,12 +46,10 @@ export class Theatre {
     this.renderer.toneMappingExposure = 0.94;
     this.scene = new Scene();
     this.camera = new PerspectiveCamera(20, 1, 1, 30);
-    this.view = WIDE;
     this.aim = { x: 0 };
     this.actors = new Map();
     this.props = {};
     this.team = null;
-    this.spread = 1.6;
     this.timer = new Timer();
     this.light();
   }
@@ -153,16 +132,11 @@ export class Theatre {
 
   resize(width, height) {
     if (!width || !height) return;
-    this.width = width;
-    this.height = height;
+    this.view = viewFor(width, height);
     this.changed = true;
     this.renderer.setSize(width, height, false);
-    const across = WIDE.tall * (width / height);
-    this.solo = across < 3; // too narrow for three: follow whoever is active
-    this.view = this.solo ? SOLO : WIDE;
-    Object.assign(this.camera, { aspect: width / height, fov: MathUtils.radToDeg(2 * Math.atan(this.view.tall / 2 / CAMERA_FAR)) });
+    Object.assign(this.camera, { aspect: width / height, fov: MathUtils.radToDeg(2 * Math.atan(this.view.tall / 2 / EYE.distance)) });
     this.camera.updateProjectionMatrix();
-    this.spread = this.solo ? 1.7 : MathUtils.clamp((across - 1.2) / 2, 0.95, 1.95);
     if (this.team) this.show(this.team, { jump: true });
   }
 
@@ -176,7 +150,8 @@ export class Theatre {
     this.team = team;
     this.handing?.progress(1);
     this.handing = null;
-    const spots = Object.fromEntries(Object.entries(team.places).map(([id, place]) => [id, spotFor(place, this.spread)]));
+    const { spread } = this.view;
+    const spots = Object.fromEntries(Object.entries(team.places).map(([id, place]) => [id, spotFor(place, spread)]));
     this.spots = spots;
     const passing = !jump && !this.still && team.handover && team.handover.key !== before?.handover?.key && spots[team.handover.from] && spots[team.handover.to];
 
@@ -189,7 +164,7 @@ export class Theatre {
       const facing = team.facing[id] ?? place.facing;
       actor.setMood(team.moods[id] ?? 'idle');
       if (jump || !before) actor.placeAt(place.x, place.z, facing);
-      else if (!actor.root.visible) actor.placeAt(Math.sign(place.x || 1) * (this.spread + 2.4), place.z - 0.4, facing); // comes in from the side
+      else if (!actor.root.visible) actor.placeAt(Math.sign(place.x || 1) * (spread + 2.4), place.z - 0.4, facing); // comes in from the side
       actor.root.visible = true;
       actor.leaving = false;
       if (!jump && !(passing && [team.handover.from, team.handover.to].includes(id))) actor.walkTo(place.x + (team.step[id] ?? 0), place.z, facing);
@@ -212,7 +187,7 @@ export class Theatre {
 
   /** Who or what a character looks at: another character, the viewer, or the goods. */
   pointFor(target) {
-    if (target === 'viewer') return new Vector3(this.aim.x * 0.4, 1.1, CAMERA_FAR);
+    if (target === 'viewer') return new Vector3(this.aim.x * 0.4, 1.1, EYE.distance);
     if (target === 'goods') return new Vector3(0, 0.5, 0.36);
     const spot = this.spots[target];
     return spot ? new Vector3(spot.x, 1.15, spot.z) : null;
@@ -228,7 +203,7 @@ export class Theatre {
     const side = actor.root.position.x < -0.4 ? -1 : 1;
     actor.leaving = true;
     actor.setMood('idle');
-    actor.walkTo(side * (this.spread + 2.6), -1.3, side * 70).then(() => {
+    actor.walkTo(side * (this.view.spread + 2.6), -1.3, side * 70).then(() => {
       if (actor.leaving) actor.root.visible = false;
     });
   }
@@ -282,9 +257,10 @@ export class Theatre {
 
   /** The camera leans towards the action; on a narrow screen it follows one character. */
   frame(jump) {
-    const { handover, focus } = this.team;
-    let x = (this.spots[this.focus ?? focus]?.x ?? 0) * (this.solo ? 1 : 0.05);
-    if (this.solo && handover && !this.still) { // both people in the picture
+    const { handover, step } = this.team;
+    const focus = this.focus ?? this.team.focus;
+    let x = ((this.spots[focus]?.x ?? 0) + (step[focus] ?? 0)) * (this.view.alone ? 1 : 0.05);
+    if (this.view.alone && handover && !this.still) { // both people in the picture
       const [from, to] = [this.spots[handover.from].x, this.spots[handover.to].x];
       x = to - Math.sign(to - from) * 0.40;
     }
@@ -301,16 +277,11 @@ export class Theatre {
   }
 
   /** Where a character's head and feet are on the canvas, in pixels. Used to place text beside them. */
-  screenSpot(id, into = {}) {
+  screenSpot(id) {
     const actor = this.actors.get(id);
     if (!actor?.root.visible) return null;
-    const head = actor.headTop().project(this.camera);
-    const feet = new Vector3().copy(actor.root.position).setY(0).project(this.camera);
-    into.x = (head.x + 1) / 2 * this.width;
-    into.y = (1 - head.y) / 2 * this.height;
-    into.feetX = (feet.x + 1) / 2 * this.width;
-    into.feetY = (1 - feet.y) / 2 * this.height;
-    return into;
+    const { x, z } = actor.root.position;
+    return { head: toScreen(actor.headTop(), this.view, this.aim.x), feet: toScreen({ x, y: 0, z }, this.view, this.aim.x) };
   }
 
   start() {
@@ -338,7 +309,7 @@ export class Theatre {
     this.slow = 0;
     if (this.renderer.getPixelRatio() > 1) {
       this.renderer.setPixelRatio(1);
-      this.renderer.setSize(this.width, this.height, false);
+      this.renderer.setSize(this.view.width, this.view.height, false);
     } else {
       this.still = true;
       for (const actor of this.actors.values()) actor.still = true;
@@ -351,7 +322,7 @@ export class Theatre {
   }
 
   draw() {
-    this.camera.position.set(this.aim.x, 1.25, CAMERA_FAR);
+    this.camera.position.set(this.aim.x, EYE.height, EYE.distance);
     this.camera.lookAt(this.aim.x, this.view.middle, 0);
     this.renderer.render(this.scene, this.camera);
   }

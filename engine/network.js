@@ -31,20 +31,20 @@ export class Network {
     this.takeTime();
   }
 
-  /** Goes back to the usual pace, after an earlier run was hurried. */
-  takeTime() {
-    const { promise, resolve } = Promise.withResolvers();
-    this.pace = this.usualPace;
-    this.hurried = promise;
-    this.hurry = () => {
-      this.pace = 0;
-      resolve();
-    };
-  }
-
   /** A pause for the people watching. Skipping it changes no check and no result. */
   async pause(beats) {
-    if (this.pace) await Promise.race([sleep(this.pace * beats), this.hurried]);
+    if (this.pace) await sleep(this.pace * beats, null, { signal: this.rush.signal }).catch(() => {});
+  }
+
+  /** Ends the current pause and skips the rest, until the next job. */
+  hurry() {
+    this.pace = 0;
+    this.rush.abort();
+  }
+
+  takeTime() {
+    this.pace = this.usualPace;
+    this.rush = new AbortController();
   }
 
   get job() {

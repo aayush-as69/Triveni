@@ -12,12 +12,11 @@ const focusIsLost = () => {
   return !element || element === document.body || element.disabled === true;
 };
 
-export function StatusBar({ desk, error, act, dismiss, startedFrom }) {
-  const { job, busy, events, agents } = desk;
+export function StatusBar({ desk, title, error, act, dismiss, startedFrom }) {
+  const { job, busy, agents } = desk;
   const wide = useWide();
   const pending = job?.pending;
   const prompt = useRef(null);
-  const latest = events.at(-1);
 
   // Only the page that started a run moves focus, and only when focus was lost.
   useEffect(() => {
@@ -34,7 +33,7 @@ export function StatusBar({ desk, error, act, dismiss, startedFrom }) {
         <p ref={prompt} tabIndex={-1}>
           {pending
             ? <><strong>Waiting for you.</strong> {messageText(pending, agents)}</>
-            : <><strong>{latest?.actor ?? 'Starting'}</strong> {latest?.action}</>}
+            : <><strong>Running.</strong> {title}</>}
         </p>
       )}
       {error && !busy && !error.offline && <button type="button" onClick={dismiss}>Dismiss</button>}

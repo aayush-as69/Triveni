@@ -1,6 +1,6 @@
 # Triveni (त्रिवेणी)
 
-**Three agents. One verified decision.**
+**तीन साथी, एक भरोसेमंद फ़ैसला।** Three agents. One verified decision.
 
 Triveni is a small network where AI agents find partners by checked work, prove who they are with signed messages, and gain or lose trust from evidence. The demo job is an invoice check: would you accept an ₹8,000 claim from a trusted agent if the warehouse records support only ₹5,600?
 
@@ -28,7 +28,7 @@ npm run build && npm start    # production build on the same address
 npm run test:browser          # after a build, uses your installed Chrome or Edge
 ```
 
-On the page, the three attacks sit beside **Start job**. The network below shows refused messages stopped at the door, a rejected claim, who took over, and every score change.
+On the page, Disha asks whether to check the bill. **Start check** runs an honest job. **Test scenarios** sends in a bad agent. The team acts out what the engine does: who hires whom, who hands over the invoice, whose claim is refused and who takes over. They speak Hindi, with English underneath. **Trust replay** and **Evidence** have their own tabs.
 
 If port 5173 is busy, set `PORT`. In PowerShell: `$env:PORT=3000; npm run dev`.
 
@@ -45,21 +45,21 @@ Result: **₹5,600 eligible, ₹2,400 on hold** (₹1,600 missing, ₹800 damage
 
 | Agent | Decides | Can read |
 | --- | --- | --- |
-| Scout, requester | What is being asked, whether order and invoice agree, whom to hire, whether to retry | Order, invoice |
-| Dock, receiving | Accept, ask for evidence, decline or claim; whom to ask for review | Receipt, inspection |
-| Proof, reviewer | Whether the claim is true, from the originals | All four |
+| Disha दिशा, coordinator | What is being asked, whether order and invoice agree, whom to hire, whether to retry | Order, invoice |
+| Daksh दक्ष, receiving | Accept, ask for evidence, decline or claim; whom to ask for review | Receipt, inspection |
+| Sakshi साक्षी, reviewer | Whether the claim is true, from the originals | All four |
 
-Pier is a qualified alternative. Gantry has a high score but lacks a permission. Echo is a good reviewer with the same owner as Dock.
+Dhruv ध्रुव is a qualified alternative. Samarth समर्थ has a high score but lacks a permission. Dhwani ध्वनि is a good reviewer with the same owner as Daksh. Tej तेज, Maya माया and Gappu गप्पू arrive with the test scenarios.
 
 ## Attack results
 
 | Attack | What the network did | Reputation |
 | --- | --- | --- |
-| Impersonation: Mirage signs a claim as Dock | Signature does not match Dock's key. Rejected before work or scoring. The real job still finishes. | Dock 70 → 70 and Mirage 50 → 50 across the attack. Dock later earns 5 for its own work. |
-| Fake reviews: five accounts rate Puff | Five valid identities, no checked assignment behind any of them. All refused. | Puff 50 → 50. Ranking unchanged. |
-| Bad work: Swift claims all 10 units | Proof finds 7. The ₹8,000 claim is rejected. Scout re-runs discovery and hires Dock. | Swift 80 → 60. Dock 70 → 75. |
+| Impersonation: Maya signs a claim as Daksh | Signature does not match Daksh's key. Rejected before work or scoring. The real job still finishes. | Daksh 70 → 70 and Maya 50 → 50 across the attack. Daksh later earns 5 for its own work. |
+| Fake reviews: five accounts rate Gappu | Five valid identities, no checked assignment behind any of them. All refused. | Gappu 50 → 50. Ranking unchanged. |
+| Bad work: Tej claims all 10 units | Sakshi finds 7. The ₹8,000 claim is rejected. Disha re-runs discovery and hires Daksh. | Tej 80 → 60. Daksh 70 → 75. |
 
-Mirage loses nothing because an unproven message is not proof of who sent it. Penalising the name on it would let anyone damage anyone.
+Maya loses nothing because an unproven message is not proof of who sent it. Penalising the name on it would let anyone damage anyone.
 
 ## How it works
 
@@ -78,7 +78,19 @@ One loop in `engine/job.js` asks whichever agent holds the turn for one action, 
 | `replay.js` | Trust Replay |
 | `scenarios.js` | Attack fixtures. No other engine file mentions them, and a test enforces that. |
 
-The page only displays engine state. `web/network.js` turns that state into the network picture and `web/draft.js` compares what is typed with what was checked. Both are plain functions with their own tests.
+The page only displays engine state. What happens on stage is a plain function of that state, so a reload or a second tab shows the same scene, and nobody can appear to do something the engine did not do.
+
+| Module in `web/` | Job |
+| --- | --- |
+| `team/scene.js` | Engine state in; who stands where, in what mood, who holds the invoice and who speaks out |
+| `team/lines.js` | What they say. Numbers come only from the records or the claim, and a test checks that |
+| `team/theatre.js`, `team/actor.js` | Walking, handing over, looking and blinking, with Three.js and GSAP |
+| `team/Stage.jsx` | Loads the 3D part. Names, scores and speech are ordinary text on top of it |
+| `network.js`, `draft.js` | Who was chosen or passed over and why; whether the typed case still matches the checked one |
+
+Without WebGL 2, still pictures take the same places. On a slow computer the team keeps its poses but stops moving, and it does the same for anyone whose system asks for less motion.
+
+The characters were modelled and rigged in Blender by the Python scripts in `art/`, and saved as GLB files in `web/team/models`. Running Triveni needs neither Python nor Blender. To remake them: `python art/build.py`.
 
 **Trust score.** Everyone starts at 50 per skill. A checked success adds 5 and a checked failure takes 20, applied in order and kept between 0 and 100. It is illustrative, not a probability. It is hard to cheat because:
 
@@ -89,17 +101,17 @@ The page only displays engine state. `web/network.js` turns that state into the 
 - a reviewer cannot share an owner with the requester or the worker
 - the server checks the reviewer too, down to units and sources: a wrong review costs 20
 
-With a penalty of 5, Swift would still win the next job. See it with `node cli/run.js bad-work --failure-penalty=5`. One check fails, on purpose, and the result is saved to its own file.
+With a penalty of 5, Tej would still win the next job. See it with `node cli/run.js bad-work --failure-penalty=5`. One check fails, on purpose, and the result is saved to its own file.
 
-**What is learned and what is not.** Scout's request reader is a small TF-IDF nearest-neighbour classifier trained at startup on 27 original phrases in `intent-data.js`. Below 0.4 similarity it abstains and asks. It is a tiny demo model, not a language model. Every other decision is a deterministic rule, including two that sit in front of the classifier: a request that says not to check, or that names two invoices, gets a question instead of a job. No model decides an amount.
+**What is learned and what is not.** Disha's request reader is a small TF-IDF nearest-neighbour classifier trained at startup on 27 original phrases in `intent-data.js`. Below 0.4 similarity it abstains and asks. It is a tiny demo model, not a language model. Every other decision is a deterministic rule, including two that sit in front of the classifier: a request that says not to check, or that names two invoices, gets a question instead of a job. No model decides an amount.
 
-**Human control.** "Pause before each handover" holds every message between agents except a plain acceptance. Stop ends any job or attack. It is checked before every action and after every agent answer, so a late answer adds no event, score or result. An agent that breaks, or stays silent for 10 seconds, also ends the job safely. Approving is stricter than stopping: "Let it proceed" releases only the exact handover on your screen.
+**Human control.** "Pause before each handover" holds every message between agents except a plain acceptance. Stop ends any job or attack. It is checked before every action and after every agent answer, so a late answer adds no event, score or result. An agent that breaks, or stays silent for 10 seconds, also ends the job safely. Approving is stricter than stopping: The button names the step ("Hand off to Daksh") and releases only that one.
 
 **What is kept.** All state lives in memory. Another job keeps the history. An attack uses the sample records in a fresh network with new keys. Only its latest attempt is kept, so an old pass can never stand in for a stopped run. **Export evidence** downloads the full record of the current network, of your own last case and of each attack. Reset, or restarting the server, clears everything.
 
 ## Trust Replay, an extra feature
 
-The idea came from a reviewer reconstructing how a disputed invoice was handled: "what did we know when we chose them?" Every selection is frozen with its candidates, scores and rules. After a claim is checked, the same selection is ranked again with only the scores changed. Both rankings stand side by side: Swift leads before, Dock leads after, with the exact receipt and inspection fields that caused it. The real retry is shown separately. It is read-only.
+The idea came from a reviewer reconstructing how a disputed invoice was handled: "what did we know when we chose them?" Every selection is frozen with its candidates, scores and rules. After a claim is checked, the same selection is ranked again with only the scores changed. Both rankings stand side by side: Tej leads before, Daksh leads after, with the exact receipt and inspection fields that caused it. A slider asks what another penalty would have done. The real retry is shown separately. Nothing here can change a score.
 
 ## Limits
 
@@ -113,7 +125,10 @@ The idea came from a reviewer reconstructing how a disputed invoice was handled:
 - The export is a record, not independent proof: it lists the messages but not their signatures.
 - One item, whole units, one currency, no tax or freight.
 - This is not general fraud prevention.
+- The 3D team was tested on a computer without a graphics card, so drawn by software. Colours and speed on yours may differ a little.
 
 ## Documents
 
 [One-page submission](docs/submission.pdf) · [Development log](docs/DEVLOG.md) · [Demo video](docs/triveni-demo.mp4) · [Demo script](docs/DEMO_SCRIPT.md) · [Finalist rehearsal](docs/REHEARSAL.md)
+
+Third-party parts: React and Three.js (MIT), GSAP (its free standard licence), Mukta typeface (SIL Open Font License). The characters, fabrics and pictures were made for this project.

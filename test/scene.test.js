@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describeScene } from '../web/team/scene.js';
+import { spotFor, toScreen, viewFor } from '../web/team/places.js';
 import { whatIf } from '../engine/replay.js';
 import { buildCase, rupees, SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 import { Desk } from '../server/desk.js';
@@ -55,7 +56,7 @@ test('bad work: Sakshi interrupts, Tej steps back and Daksh takes his place', as
   assert.ok(said(scenes, 'tej').includes('All 10 are perfect! ₹8,000!'), 'he claims what he really claimed');
   const mismatch = scenes.find((s) => s.title === 'Count mismatch');
   assert.deepEqual([mismatch.moods.sakshi, mismatch.moods.tej, at(mismatch).tej], ['halt', 'sad', 'behind']);
-  assert.match(mismatch.speech[0].en, /^Wait! 8 of 10 arrived, and 1 is damaged\. That is 7, not 10!$/);
+  assert.match(mismatch.speech[0].en, /^Wait! 8 arrived, 1 of them damaged\. That is 7, not 10!$/);
   assert.deepEqual(at(last), { disha: 'left', tej: 'behind', daksh: 'middle', sakshi: 'right' });
   assert.deepEqual([last.moods.tej, last.moods.daksh], ['sad', 'cheer']);
   assert.equal(last.captions.find((c) => c.id === 'tej').note, '₹8,000 rejected');
@@ -77,6 +78,29 @@ test('fake reviews: each refused rating is counted, and nobody else is dragged i
   assert.deepEqual(scenes.slice(0, 5).map((s) => s.stars.refused), [1, 2, 3, 4, 5]);
   assert.deepEqual(at(last), { disha: 'left', gappu: 'middle' });
   assert.deepEqual([last.title, last.goods], ['All five ratings refused', null]);
+});
+
+test('nobody ever stands inside somebody else, on a laptop, a tablet or a phone', async () => {
+  const runs = [await check(), await attack('impersonation'), await attack('reviews'), await attack('bad-work')];
+  const stages = [[1336, 508], [1302, 410], [960, 400], [704, 540], [358, 514]].map(([width, height]) => viewFor(width, height));
+  assert.deepEqual(stages.map((view) => view.alone), [false, false, false, false, true]);
+  for (const { places, title } of runs.flatMap((r) => r.scenes)) {
+    for (const { spread } of stages) {
+      const spots = Object.entries(places).map(([id, place]) => ({ id, ...spotFor(place, spread) }));
+      for (const [k, a] of spots.entries()) {
+        for (const b of spots.slice(k + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.45, `${a.id} and ${b.id} during "${title}"`);
+      }
+    }
+  }
+});
+
+test('a place on the floor lands where the camera would draw it', () => {
+  const view = viewFor(1310, 524); // 200 pixels for one unit
+  const centre = toScreen({ x: 0, y: view.middle, z: 0 }, view);
+  assert.deepEqual([centre.x, Math.round(centre.y)], [655, 262]);
+  assert.ok(Math.abs(toScreen({ x: 1, y: view.middle, z: 0 }, view).x - 855) < 2);
+  const [near, far] = [0, -1].map((z) => toScreen({ x: 1, y: 0, z }, view));
+  assert.ok(far.y < near.y && far.x < near.x && far.scale < near.scale, 'further back is higher up and smaller');
 });
 
 test('nobody ever says a number that is not in the evidence, in either language', async () => {

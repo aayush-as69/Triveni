@@ -37,7 +37,7 @@ function waiting({ scene, lead, workers, reviewers, draft }) {
   scene.speech = [{ key: `open-${billed}`, by: lead.chosen.id, ...opening(billed) }];
   address(scene, lead.chosen.id);
   seat(scene, workers.others, 'worker');
-  seat(scene, reviewers.others, 'reviewer');
+  seat(scene, reviewers.others, 'reviewer', workers);
 }
 
 function ratings({ desk, scene, lead, who, attackerId }) {
@@ -75,7 +75,7 @@ function working(context) {
   if (reviewers.chosen) scene.places[reviewers.chosen.id] = { at: 'right' };
   const searching = !scene.places[workers.chosen?.id]?.at.includes('middle') && now.message?.type !== 'verdict';
   if (job.active && searching) seat(scene, workers.others, 'worker');
-  if (job.active && !reviewers.chosen) seat(scene, reviewers.others, 'reviewer');
+  if (job.active && !reviewers.chosen) seat(scene, reviewers.others, 'reviewer', workers);
   // An agent with a forgery to send stays in the background until it has sent it.
   if (desk.exercise?.id === 'impersonation' && job.active && !scene.places[attackerId] && !here.some((e) => e.refused)) scene.places[attackerId] = { at: 'behind' };
 
@@ -204,11 +204,13 @@ function address(scene, id) {
   scene.focus = id;
 }
 
-/** Candidates wait along the back, workers in the middle and reviewers to the right. */
-function seat(scene, agents, group) {
-  const [from, to] = group === 'worker' ? [0.24, 0.62] : [0.80, 1];
+/** Candidates wait along the back, workers in the middle and reviewers to the right, every second one a step forward. */
+function seat(scene, agents, group, { others = [], failed = [], chosen = null } = {}) {
+  const crowded = Object.values(scene.places).some((p) => p.at === 'behind'); // somebody already stands on the left
+  const [from, to] = group === 'reviewer' ? [0.74, 1.12] : crowded ? [0.10, 0.67] : [-0.55, 0.40];
+  const before = others.length + failed.length + (chosen && !chosen.failed ? 1 : 0); // so neighbours in two groups alternate too
   agents.forEach((agent, k) => {
-    scene.places[agent.id] = { at: 'bench', slot: agents.length > 1 ? from + (to - from) * (k / (agents.length - 1)) : (from + to) / 2, row: k % 2 };
+    scene.places[agent.id] = { at: 'bench', x: agents.length > 1 ? from + (to - from) * (k / (agents.length - 1)) : (from + to) / 2, row: (before + k) % 2 };
   });
 }
 
