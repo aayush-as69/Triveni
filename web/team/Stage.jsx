@@ -1,7 +1,7 @@
 // The team on stage, with their words and names as ordinary text on top. The 3D part
 // loads on its own; until then, or without WebGL, still pictures stand in the same
 // places, so nothing a person needs to read depends on the graphics.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { signed } from '../network.js';
 import { PERSON, spotFor, toScreen, viewFor } from './places.js';
 
@@ -27,12 +27,14 @@ export function Stage({ scene, onSelect, children }) {
 
   useEffect(() => openStage({ box: box.current, canvas: canvas.current, theatre, setMode, setView }), []);
 
-  // Tell the stage what is true now. It works out how to get there.
-  useEffect(() => {
+  // Tell the stage what is true now. It works out how to get there. Names and words are
+  // put in place before anything is painted, so a new bubble never flashes in a corner.
+  useLayoutEffect(() => {
     const focus = speaker ?? scene.focus;
-    theatre.current?.show({ ...scene, speech });
-    theatre.current?.follow(focus);
-    if (!theatre.current && view) settle(box.current, scene, focus, view);
+    const live = theatre.current;
+    live?.show({ ...scene, speech });
+    live?.follow(focus);
+    if (view) arrange(box.current, view, live ? (id) => live.screenSpot(id) : stillSpots(scene, focus, view));
   });
 
   return (
@@ -125,15 +127,15 @@ function openStage({ box, canvas, theatre, setMode, setView }) {
   };
 }
 
-/** Without 3D, a still picture of each person in the same place. */
-function settle(box, scene, focus, view) {
+/** Without 3D, where the still picture of each person goes: the same places. */
+function stillSpots(scene, focus, view) {
   const spots = Object.fromEntries(Object.entries(scene.places).map(([id, place]) => [id, spotFor(place, view.spread)]));
   const eyeX = (spots[focus]?.x ?? 0) * (view.alone ? 1 : 0.05);
-  arrange(box, view, (id) => {
+  return (id) => {
     if (!spots[id]) return null;
     const { x, z } = spots[id];
     return { head: toScreen({ x, y: PERSON, z }, view, eyeX), feet: toScreen({ x, y: 0, z }, view, eyeX) };
-  });
+  };
 }
 
 const shared = (from, to, start, end) => Math.max(0, Math.min(to, end) - Math.max(from, start));

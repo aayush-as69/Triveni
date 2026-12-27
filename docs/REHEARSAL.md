@@ -29,7 +29,7 @@ With `npm run dev` running, changes in `web/` appear at once. After changing `en
 2. In the terminal: `node cli/run.js bad-work --failure-penalty=5`. Tej falls from 80 to 75, not 60. The retry still goes to Daksh, because the failed worker is excluded from its own retry (`failedWorkers`, applied in `rankFor`).
 3. The last check fails. Straight after the failure, a **fresh** job has no exclusion, and Tej's 75 beats Daksh's 70. That is why the penalty is 20.
 4. If asked what happens after the retry: Daksh is then at 75 too, and Tej still wins the next job on the tie-break, with six verified successes against five.
-5. To do it in code, change `failure: 20` to `failure: 5` in `RULES` (`engine/reputation.js`) and run `npm test`. FAILS tests fail, all of them about the size of the penalty or what follows from it.
+5. To do it in code, change `failure: 20` to `failure: 5` in `RULES` (`engine/reputation.js`) and run `npm test`. 15 tests fail, all of them about the size of the penalty or what follows from it.
 6. Restore 20 and run `npm test` again. Everything should pass.
 
 ## Change 3: what somebody says (1 minute)
