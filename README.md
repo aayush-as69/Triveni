@@ -22,11 +22,13 @@ npm run dev                   # the app, at http://localhost:5173
 Each scenario command prints what happened, runs its checks, writes `evidence/<name>.json` and exits with an error if any check fails.
 
 ```sh
-npm test                      # engine, server and form tests
+npm test                      # engine, server and page logic
 npm run lint
 npm run build && npm start    # production build on the same address
 npm run test:browser          # after a build, uses your installed Chrome or Edge
 ```
+
+On the page, the three attacks sit beside **Start job**. The network below shows refused messages stopped at the door, a rejected claim, who took over, and every score change.
 
 If port 5173 is busy, set `PORT`. In PowerShell: `$env:PORT=3000; npm run dev`.
 
@@ -76,6 +78,8 @@ One loop in `engine/job.js` asks whichever agent holds the turn for one action, 
 | `replay.js` | Trust Replay |
 | `scenarios.js` | Attack fixtures. No other engine file mentions them, and a test enforces that. |
 
+The page only displays engine state. `web/network.js` turns that state into the network picture and `web/draft.js` compares what is typed with what was checked. Both are plain functions with their own tests.
+
 **Trust score.** Everyone starts at 50 per skill. A checked success adds 5 and a checked failure takes 20, applied in order and kept between 0 and 100. It is illustrative, not a probability. It is hard to cheat because:
 
 - only work compared with the original records counts
@@ -91,11 +95,11 @@ With a penalty of 5, Swift would still win the next job. See it with `node cli/r
 
 **Human control.** "Pause before each handover" holds every message between agents except a plain acceptance. Stop ends any job or attack. It is checked before every action and after every agent answer, so a late answer adds no event, score or result. An agent that breaks, or stays silent for 10 seconds, also ends the job safely. Approving is stricter than stopping: "Let it proceed" releases only the exact handover on your screen.
 
-**What is kept.** All state lives in memory. Another job keeps the history. An attack starts a fresh network with new keys, and only its latest attempt is kept, so an old pass can never stand in for a stopped run. **Export evidence** downloads the full record of the current network and of each attack. Reset, or restarting the server, clears everything.
+**What is kept.** All state lives in memory. Another job keeps the history. An attack uses the sample records in a fresh network with new keys. Only its latest attempt is kept, so an old pass can never stand in for a stopped run. **Export evidence** downloads the full record of the current network, of your own last case and of each attack. Reset, or restarting the server, clears everything.
 
 ## Trust Replay, an extra feature
 
-The idea came from a reviewer reconstructing how a disputed invoice was handled: "what did we know when we chose them?" Every selection is frozen with its candidates, scores and rules. After a claim is checked, the same selection is ranked again with only the scores changed. Swift wins before, Dock wins after, and the exact receipt and inspection fields that caused it are shown. It is read-only.
+The idea came from a reviewer reconstructing how a disputed invoice was handled: "what did we know when we chose them?" Every selection is frozen with its candidates, scores and rules. After a claim is checked, the same selection is ranked again with only the scores changed. Both rankings stand side by side: Swift leads before, Dock leads after, with the exact receipt and inspection fields that caused it. The real retry is shown separately. It is read-only.
 
 ## Limits
 

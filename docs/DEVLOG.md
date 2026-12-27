@@ -67,7 +67,45 @@ Checks after the fixes, about 22:00:
 - An accessibility scan (axe) found no violations in six states at 1440 and 390 px. Its contrast questions were checked by calculation.
 - Both live changes in the rehearsal guide were run in a scratch copy. A penalty of 5 now fails 12 tests, and restoring 20 passes all 93.
 - The demo video was recorded again, because the page had changed.
-- Not tested: Windows, Safari, Firefox, a real phone, a screen reader. The automatic checks have not yet run on GitHub.
+- Not tested: Windows, Safari, Firefox, a real phone, a screen reader.
+- **22:13** After the push, the automatic checks ran on GitHub for the first time and passed on both Node versions.
+
+## The interface audit, 27 December 2026, from 23:13
+
+Aayush supplied a second audit, of the page this time, then a scorecard with priorities: make the network the centrepiece, show the attacks at once, put Trust Replay side by side, fold secondary information, and bring editing, running and results within reach on a phone. The visual identity stays. Neither says who wrote it. Claude measured each claim on the pushed version first. All of them held.
+
+| Finding | Measured before | After |
+| --- | --- | --- |
+| The unit chart exaggerated small exceptions | 98% usable filled 52.6% of the chart on a phone | Exact proportions: one cell per unit up to 40, then a single strip |
+| Agent names shrank on tablets | 6.1 px at 768 px wide | Rows of buttons until the drawing fits, never below 12 px |
+| Very large amounts were cut off | A 320 px page grew to 390 px | Fits at nine widths, never rounded |
+| Keyboard focus was lost or hidden | 10 Tabs to reach Proceed, 11 to Stop | 1 and 2. Focus moves to the waiting prompt and is never behind the bar |
+| Errors appeared far off screen | 1,906 px above the top of a phone screen | In the bar at the bottom, always in sight |
+| The phone page was very long | 8,048 px after bad work | 3,375 px, with details folded |
+| Attacks and replay were easy to miss | Below the first screen | Attacks beside Start job, a link from the result to the replay |
+| Trust Replay kept its old view after Reset | New run opened on "Before failure" | No view to keep: both moments are shown together |
+| Starting an attack dropped your own case from the export | Confirmed | Your last own case is always included |
+| Events from all jobs ran together | 58 rows after two jobs | Grouped by job, newest first, older ones folded |
+
+What else came up:
+
+- **Different from the audit's suggestion.** It proposed a question before an attack replaces a custom case. Keeping that case in the export instead means nothing is lost and nobody has to answer.
+- **Mistake: smooth scrolling.** Added for the new links, removed when a focus trace showed the page still gliding after each Tab.
+- **Mistake: Stop came first in the agent profile.** Opening a profile during a run put focus on Stop, so pressing Enter twice would have ended the job. Close comes first now.
+- **Mistake: a warning only in development.** The `npm run dev` check added earlier the same evening caught it.
+- **Mistake: arrows drawn over agents.** While recording the video, the verdict arrow from Proof to Scout ran across Dock, and a score change sat under another arrow. Arrows now go around the middle agent or through the gap between rows.
+- **Mistake: fragile browser checks.** The auditor saw some fail. Slowing the page and the computer reproduced two failures: one check waited for a "Running…" label that had already gone, and one measured Stop just after it disappeared. They now wait for the actual state.
+
+Checks after the redesign, 28 December 2026, about 00:15:
+
+- From a fresh copy on Node 22.18.0 and again on 24.24.0: strict install, lint, 98 of 98 tests, all four scenario commands, build, and 14 of 14 browser checks in Chrome.
+- With the internet cut off: the tests, the bad-work attack and the browser checks still pass.
+- The browser checks also pass with the page slowed 8 and 16 times, and with one processor core shared with three busy programs.
+- An accessibility scan (axe) found no violations in 48 states: 12 moments, each at 1440, 1024, 768 and 390 px.
+- Testing the tests again: all 19 broken safety rules are caught. Of 14 broken page behaviours, 12 were caught at first. Both gaps were closed, and all 14 are caught.
+- Every step in the rehearsal guide was carried out. A penalty of 5 now fails 13 tests.
+- The demo video was recorded again, because the page had changed.
+- Not tested: Windows, Safari, Firefox, a real phone, a screen reader.
 
 ## Design choices
 
@@ -81,5 +119,5 @@ Checks after the fixes, about 22:00:
 
 ## People and AI
 
-- **Aayush** supplied the brief and plan (made with AI help), asked for the repository and created it on GitHub, and brought in the audit. Anything he reviewed or changed outside this session is not recorded here.
+- **Aayush** supplied the brief and plan (made with AI help), asked for the repository, created it on GitHub, brought in both audits, and sent the priorities for the page redesign. Anything he reviewed or changed outside this session is not recorded here.
 - **Claude** wrote the code, tests, documents and recordings, and chose which audit suggestions to change or decline.

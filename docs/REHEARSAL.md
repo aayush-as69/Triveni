@@ -14,6 +14,7 @@ With `npm run dev` running, changes in `web/` appear at once. After changing `en
 | Where is the money worked out? | `engine/case.js`, `assessCase` |
 | Where is Trust Replay? | `engine/replay.js`, `buildReplay` |
 | Where are the attacks? | `engine/scenarios.js`; inputs only |
+| What decides the network picture? | `web/network.js`, `describeNetwork`; drawing in `web/NetworkMap.jsx` |
 
 ## Change 1: the damage count (2 minutes)
 
@@ -26,12 +27,12 @@ With `npm run dev` running, changes in `web/` appear at once. After changing `en
 2. Swift falls from 80 to 75, not 60. The retry still goes to Dock, because the failed worker is excluded from its own retry (`failedWorkers`, applied in `rankFor`).
 3. The last check fails. Straight after the failure, a **fresh** job has no exclusion, and Swift's 75 beats Dock's 70. That is why the penalty is 20.
 4. If asked what happens after the retry: Dock is then at 75 too, and Swift still wins the next job on the tie-break, with six verified successes against five.
-5. To do it in code, change `failure: 20` to `failure: 5` in `RULES` (`engine/reputation.js`) and run `npm test`. 12 tests fail, all of them about the size of the penalty or what follows from it.
+5. To do it in code, change `failure: 20` to `failure: 5` in `RULES` (`engine/reputation.js`) and run `npm test`. 13 tests fail, all of them about the size of the penalty or what follows from it.
 6. Restore 20 and run `npm test` again. Everything should pass.
 
 ## Show that agents really choose (2 minutes)
 
-1. Press Reset. Open Proof's profile and switch it off. Start the job. It stops for review, because the only other reviewer, Echo, has the same owner as Dock.
+1. Press Reset. Select Proof in the network and switch it off in its profile. Start the job. It stops for review, because the only other reviewer, Echo, has the same owner as Dock.
 2. Now switch Dock off as well and start again. Pier gets the job, and Echo may review it because they have different owners. No code changed.
 
 Do it in this order. With only Dock off, or both off, the job finishes.

@@ -40,15 +40,16 @@ export class Job {
   }
 
   async run() {
-    let actorId = this.requesterId;
-    this.log(actorId, 'Job started', this.request);
+    this.turnId = this.requesterId;
+    this.log(this.turnId, 'Job started', this.request);
     for (let n = 0; n < MAX_ACTIONS && this.active; n += 1) {
       if (this.network.pace) await sleep(this.network.pace);
       if (!this.active) break;
+      const actorId = this.turnId;
       try {
         const action = await this.ask(actorId);
         if (!this.active) break; // the job ended while the agent was thinking
-        actorId = await this.perform(actorId, action);
+        this.turnId = await this.perform(actorId, action);
       } catch (error) {
         if (this.active) this.fail(actorId, error);
       }
@@ -325,6 +326,6 @@ export class Job {
 
   view() {
     const { id, request, state, stepMode, records, pending, outcome, replay, failedWorkers } = this;
-    return { id, request, state, active: this.active, stepMode, records, pending, outcome, replay, failedWorkers: [...failedWorkers], assignments: [...this.assignments.values()].map((a) => ({ ...a })) };
+    return { id, request, state, active: this.active, turnId: this.active ? this.turnId : null, stepMode, records, pending, outcome, replay, failedWorkers: [...failedWorkers], assignments: [...this.assignments.values()].map((a) => ({ ...a })) };
   }
 }

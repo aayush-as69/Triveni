@@ -22,7 +22,10 @@ export function Profile({ desk, id, onClose, act }) {
   return (
     <dialog ref={dialog} className="profile" onClose={onClose} aria-labelledby="profile-title" onClick={(e) => { if (e.target === dialog.current) dialog.current.close(); }}>
       <div>
-        <button type="button" className="close" onClick={() => dialog.current.close()}>Close</button>
+        <div className="profile-actions">
+          <button type="button" onClick={() => dialog.current.close()}>Close</button>
+          {desk.busy && <button type="button" className="stop" onClick={() => act('stop')}>Stop</button>}
+        </div>
         <h2 id="profile-title">{agent.name}</h2>
         <p>{agent.bio}</p>
         <dl>

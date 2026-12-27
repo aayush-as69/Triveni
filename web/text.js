@@ -29,11 +29,3 @@ export function recordFacts({ order, invoice, receipt, inspection }) {
     inspection ? `${count(inspection.damagedUnits, 'damaged')} (${inspection.id})` : 'no inspection record',
   ];
 }
-
-/** Short form of an exclusion reason for tight spaces. */
-export function shortReason(reason = '') {
-  if (reason.startsWith('Not permitted')) return 'No permission';
-  if (reason.startsWith('Same owner')) return 'Same owner';
-  if (reason.startsWith('Failed')) return 'Failed this job';
-  return reason;
-}

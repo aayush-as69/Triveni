@@ -5,7 +5,7 @@ import { buildCase, SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 import { Network } from '../engine/network.js';
 import { prepareScenario, SCENARIOS } from '../engine/scenarios.js';
 
-const EXERCISES = Object.entries(SCENARIOS).filter(([id]) => id !== 'clean').map(([id, s]) => ({ id, title: s.title, tried: s.tried }));
+const EXERCISES = Object.entries(SCENARIOS).filter(([id]) => id !== 'clean').map(([id, { title, short, tried }]) => ({ id, title, short, tried }));
 const HIREABLE = ['worker', 'reviewer'];
 
 /** An error the person may read, with the HTTP status that fits it. */
@@ -28,6 +28,7 @@ export class Desk {
     this.network = new Network({ pace: this.pace });
     this.attempt = null; // the exercise on screen, if there is one
     this.attempts = {}; // the latest attempt of each exercise
+    this.ownCase = null; // the network of the person's own last job, kept for the export
   }
 
   get busy() {
@@ -40,6 +41,7 @@ export class Desk {
     if (typeof stepMode !== 'boolean') throw new RequestError(400, 'stepMode must be true or false.');
     checkInputs(inputs);
     this.attempt = null;
+    this.ownCase = this.network;
     this.network.startJob({ request, records: buildCase(inputs), stepMode });
   }
 
@@ -123,10 +125,10 @@ export class Desk {
     return { seeded: entries.length - checked.length, checked: checked.length, lastChecked: checked.at(-1) ?? null };
   }
 
-  /** The download: every attempt names the network it ran in, and all of those are included. */
+  /** The download: the current network, the person's own last case, and every attempt's network. */
   evidence() {
     const attempts = Object.values(this.attempts);
-    const networks = new Set([this.network, ...attempts.map((a) => a.network)]);
+    const networks = new Set([this.network, this.ownCase ?? this.network, ...attempts.map((a) => a.network)]);
     return {
       format: 2,
       exportedAt: new Date().toISOString(),

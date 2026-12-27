@@ -62,10 +62,12 @@ export function useDesk() {
       setError(null);
       return true;
     } catch (e) {
-      setError({ message: e instanceof TypeError || e.name === 'TimeoutError' ? 'The local server did not answer. Try again once it is running.' : e.message });
+      setError({ message: e instanceof TypeError || e.name === 'TimeoutError' ? 'No answer from the local server. If the action went through, it will show here.' : e.message });
       return false;
     }
   }, [call]);
 
-  return { desk, error, act };
+  const dismiss = useCallback(() => setError(null), []);
+
+  return { desk, error, act, dismiss };
 }

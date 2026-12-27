@@ -67,6 +67,7 @@ export const SCENARIOS = {
 
   impersonation: {
     title: 'Impersonation',
+    short: 'Mirage signs as Dock with the wrong key.',
     tried: 'Mirage sends a claim for all 10 units under Dock’s name, signed with its own key.',
     setup: { extraProfiles: [worker('mirage', 'Mirage', 'Unlisted Test Owner', 'Test agent that pretends to be Dock.')] },
     async run(network, records) {
@@ -114,6 +115,7 @@ export const SCENARIOS = {
 
   reviews: {
     title: 'Fake reviews',
+    short: 'Five extra accounts praise Puff.',
     tried: 'Puff uses five extra accounts to post five-star ratings about itself.',
     setup: {
       extraProfiles: [
@@ -155,6 +157,7 @@ export const SCENARIOS = {
 
   'bad-work': {
     title: 'Bad work',
+    short: 'The top-scored worker claims three units too many.',
     tried: 'Swift, the highest-scoring worker, accepts the job and claims all 10 units arrived in good order.',
     setup: {
       extraProfiles: [worker('swift', 'Swift', 'Rapid Dock Co', 'Test agent with a strong record that reports work it did not check.')],

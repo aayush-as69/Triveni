@@ -1,5 +1,6 @@
 // The four source records, editable. Text stays text until the server checks it.
 import { toForm, toInputs } from './draft.js';
+import { Fold } from './layout.jsx';
 
 const EXAMPLES = [
   ['Short and damaged', {}],
@@ -9,7 +10,7 @@ const EXAMPLES = [
   ['More arrived than ordered', { deliveredUnits: 12, damagedUnits: 0 }],
 ];
 
-export function Records({ form, sample, setForm, disabled }) {
+export function Records({ form, sample, setForm, disabled, stale }) {
   const examples = EXAMPLES.map(([label, change]) => [label, toForm({ ...sample, ...change })]);
   const current = examples.findIndex(([, example]) => JSON.stringify(example) === JSON.stringify(form));
   const inputs = toInputs(form);
@@ -32,18 +33,21 @@ export function Records({ form, sample, setForm, disabled }) {
   };
   return (
     <section className="records" aria-labelledby="records-title">
-      <div className="section-head">
+      <div className="records-head">
         <h2 id="records-title">Source records</h2>
         <select aria-label="Example case" value={current} disabled={disabled} onChange={(e) => setForm(examples[e.target.value][1])}>
           {examples.map(([label], n) => <option key={label} value={n}>{label}</option>)}
           {current === -1 && <option value={-1}>Your own counts</option>}
         </select>
       </div>
-      <p className="item">USB-C hub, one item, prices in rupees</p>
-      <Slip id="PO-104" title="Purchase order">{field('orderedUnits', 'Ordered', 'units')}{field('orderPricePaise', 'Unit price', '₹')}</Slip>
-      <Slip id="INV-104" title="Invoice">{field('billedUnits', 'Billed', 'units')}{field('invoicePricePaise', 'Unit price', '₹')}</Slip>
-      <Slip id="GR-104" title="Goods receipt" missing={form.receiptMissing} onMissing={(v) => set('receiptMissing', v)} disabled={disabled}>{field('deliveredUnits', 'Delivered', 'units')}</Slip>
-      <Slip id="QC-104" title="Inspection" missing={form.inspectionMissing} onMissing={(v) => set('inspectionMissing', v)} disabled={disabled}>{field('damagedUnits', 'Damaged', 'units')}</Slip>
+      <Fold summary="Edit the 4 records">
+        <p className="item">USB-C hub, one item, prices in rupees</p>
+        <Slip id="PO-104" title="Purchase order">{field('orderedUnits', 'Ordered', 'units')}{field('orderPricePaise', 'Unit price', '₹')}</Slip>
+        <Slip id="INV-104" title="Invoice">{field('billedUnits', 'Billed', 'units')}{field('invoicePricePaise', 'Unit price', '₹')}</Slip>
+        <Slip id="GR-104" title="Goods receipt" missing={form.receiptMissing} onMissing={(v) => set('receiptMissing', v)} disabled={disabled}>{field('deliveredUnits', 'Delivered', 'units')}</Slip>
+        <Slip id="QC-104" title="Inspection" missing={form.inspectionMissing} onMissing={(v) => set('inspectionMissing', v)} disabled={disabled}>{field('damagedUnits', 'Damaged', 'units')}</Slip>
+      </Fold>
+      {stale && <button type="submit" form="run-form" className="primary recheck">Check the changed case</button>}
     </section>
   );
 }

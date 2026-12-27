@@ -73,6 +73,7 @@ export class Network {
         actorId: identified ? envelope.from : null,
         action: `${label(envelope.type)} rejected${identified ? '' : `, claimed to be ${claimed}`}`,
         reason: result.reason,
+        refused: { type: envelope.type, as: identified ? null : claimed },
       });
       return result;
     }

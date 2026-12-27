@@ -141,6 +141,20 @@ test('a stopped rerun never shows or exports the earlier pass as its own', async
   assert.doesNotMatch(JSON.stringify(file), /PRIVATE|privateKey/i);
 });
 
+test('starting an attack never drops the person\'s own case from the download', async (t) => {
+  const { get, post, settle } = await serve(t);
+  await post('/api/job', withInputs({ deliveredUnits: 9 }));
+  const own = (await settle()).networkId;
+  for (const id of ['bad-work', 'reviews', 'bad-work']) {
+    await post('/api/exercise', { id });
+    await settle();
+  }
+  const kept = (await get('/api/export')).networks.find((n) => n.networkId === own);
+  assert.equal(kept.jobs[0].records.receipt.deliveredUnits, 9);
+  await post('/api/reset');
+  assert.equal((await get('/api/export')).networks.length, 1, 'Reset clears it');
+});
+
 test('proceed releases only the handover the person was shown', async (t) => {
   const { post, until } = await serve(t);
   const waiting = (message) => until((s) => s.job?.pending?.message === message);
