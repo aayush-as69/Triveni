@@ -264,6 +264,18 @@ test('skipping ahead drops the pauses, not the checks, and only for the run on s
   desk.stop();
 });
 
+test('skipping ahead never approves a handover that is waiting for a person', async (t) => {
+  const { desk, get, post, until } = await serve(t, 60_000);
+  await post('/api/job', { request, stepMode: true });
+  await post('/api/hurry');
+  const { id } = (await until((s) => s.job.pending)).job.pending;
+  await post('/api/hurry');
+  await sleep(30);
+  const { job } = await get();
+  assert.deepEqual([job.state, job.pending?.id, job.assignments.length], ['paused', id, 0]);
+  desk.stop();
+});
+
 test('an exercise that holds messages itself never asks a person to approve them', async (t) => {
   const { get, post, until } = await serve(t, 20);
   await post('/api/exercise', { id: 'impersonation' });

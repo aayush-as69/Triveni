@@ -6,6 +6,8 @@ Triveni is a small network where AI agents find partners by checked work, prove 
 
 Built for Dumroo Hackathon 2026, Problem 2. Everything in it is fictional. It never pays, contacts or posts to anyone.
 
+![Sakshi raises her hand and interrupts: Tej claimed ten units, the records support seven](docs/stage.jpg)
+
 ## Run it
 
 Needs Node 24, or 22.18 and later. No API keys. No internet after `npm ci`.
@@ -55,7 +57,7 @@ Dhruv ध्रुव is a qualified alternative. Samarth समर्थ has a 
 
 | Attack | What the network did | Reputation |
 | --- | --- | --- |
-| Impersonation: Maya signs a claim as Daksh | Signature does not match Daksh's key. Rejected before work or scoring. The real job still finishes. | Daksh 70 → 70 and Maya 50 → 50 across the attack. Daksh later earns 5 for its own work. |
+| Impersonation: Maya signs a claim as Daksh | Signature does not match Daksh's key. Rejected before work or scoring. The real job still finishes. | Daksh 70 → 70 and Maya 50 → 50 across the attack. Daksh later earns 5 for his own work. |
 | Fake reviews: five accounts rate Gappu | Five valid identities, no checked assignment behind any of them. All refused. | Gappu 50 → 50. Ranking unchanged. |
 | Bad work: Tej claims all 10 units | Sakshi finds 7. The ₹8,000 claim is rejected. Disha re-runs discovery and hires Daksh. | Tej 80 → 60. Daksh 70 → 75. |
 
@@ -82,10 +84,10 @@ The page only displays engine state. What happens on stage is a plain function o
 
 | Module in `web/` | Job |
 | --- | --- |
-| `team/scene.js` | Engine state in; who stands where, in what mood, who holds the invoice and who speaks out |
+| `team/scene.js` | Turns engine state into a scene: who is on stage, in what mood, who holds the invoice, who speaks |
 | `team/lines.js` | What they say. Numbers come only from the records or the claim, and a test checks that |
 | `team/theatre.js`, `team/actor.js` | Walking, handing over, looking and blinking, with Three.js and GSAP |
-| `team/Stage.jsx` | Loads the 3D part. Names, scores and speech are ordinary text on top of it |
+| `team/Stage.jsx`, `team/places.js` | Loads the 3D part. Names, scores and speech are ordinary text on top of it. The 3D team and the still pictures share one layout |
 | `network.js`, `draft.js` | Who was chosen or passed over and why; whether the typed case still matches the checked one |
 
 Without WebGL 2, still pictures take the same places. On a slow computer the team keeps its poses but stops moving, and it does the same for anyone whose system asks for less motion.
@@ -105,7 +107,7 @@ With a penalty of 5, Tej would still win the next job. See it with `node cli/run
 
 **What is learned and what is not.** Disha's request reader is a small TF-IDF nearest-neighbour classifier trained at startup on 27 original phrases in `intent-data.js`. Below 0.4 similarity it abstains and asks. It is a tiny demo model, not a language model. Every other decision is a deterministic rule, including two that sit in front of the classifier: a request that says not to check, or that names two invoices, gets a question instead of a job. No model decides an amount.
 
-**Human control.** "Pause before each handover" holds every message between agents except a plain acceptance. Stop ends any job or attack. It is checked before every action and after every agent answer, so a late answer adds no event, score or result. An agent that breaks, or stays silent for 10 seconds, also ends the job safely. Approving is stricter than stopping: The button names the step ("Hand off to Daksh") and releases only that one.
+**Human control.** "Pause before each handover" holds every message between agents except a plain acceptance. Stop ends any job or attack. It is checked before every action and after every agent answer, so a late answer adds no event, score or result. An agent that breaks, or stays silent for 10 seconds, also ends the job safely. Approving is stricter than stopping: the button names the step ("Hand off to Daksh") and releases only that one.
 
 **What is kept.** All state lives in memory. Another job keeps the history. An attack uses the sample records in a fresh network with new keys. Only its latest attempt is kept, so an old pass can never stand in for a stopped run. **Export evidence** downloads the full record of the current network, of your own last case and of each attack. Reset, or restarting the server, clears everything.
 

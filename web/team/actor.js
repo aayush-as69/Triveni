@@ -146,13 +146,11 @@ export class Actor {
     this.play(this.mood);
   }
 
-  /** Puts a thing in a hand, or takes it away with null. */
-  hold(thing, hand = 'R') {
-    if (thing) {
-      this.part(`grip${hand}`).add(thing);
-      thing.position.set(0, 0, 0);
-      thing.quaternion.identity();
-    }
+  /** Puts a thing in a hand. */
+  hold(thing, hand) {
+    this.part(`grip${hand}`).add(thing);
+    thing.position.set(0, 0, 0);
+    thing.quaternion.identity();
   }
 
   /** Just above the hair, where words go. */

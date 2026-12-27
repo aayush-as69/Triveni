@@ -1,17 +1,18 @@
 # Demo script
 
-`docs/triveni-demo.mp4` is a silent, captioned screen capture of the running app. The captions and the round pointer were added for the recording. To narrate it yourself, or record again, follow this.
+`docs/triveni-demo.mp4` is a silent, captioned recording of the running app. The app and its engine really ran every step. The recording was drawn frame by frame, so that it plays smoothly although the computer had no graphics card, and parts marked "2× speed" are shortened. The captions and the round pointer were added for the recording. To narrate it yourself, or record again, follow this.
 
 Setup: `npm run dev`, browser at 1440 px or wider, press **Reset demo**.
 
 | Shot | Do | Say |
 | --- | --- | --- |
 | 1 | Show the opening screen | This invoice bills ₹8,000. Would you pay it? |
-| 2 | Start job | I pick the job, not the agents. Scout ranks specialists and hires Dock. Dock finds its own reviewer, Proof. |
-| 3 | Point at the split, then at the network | Seven units are usable: ₹5,600 eligible, ₹2,400 on hold. Gantry scores higher but may not open inspections. Echo has the same owner as Dock. |
-| 4 | Press Impersonation, beside Start job | Mirage claims to be Dock. The signature is wrong, so the message stops at the door. Nobody loses points, because we cannot prove who sent it. |
-| 5 | Press Fake reviews | Five accounts, five stars, no checked work. All five are refused. |
-| 6 | Press Bad work, watch the network | Swift has the best record and claims all ten. Proof reopens the originals and finds seven. Swift drops from 80 to 60, and Dock takes over. |
-| 7 | Press Compare Swift and Dock | Same job, same agents, same rules. Swift led before the check, Dock leads after it. Only the score changed. |
-| 8 | Set Delivered to 9, start | The page says the old result no longer matches. New evidence, new answer: ₹6,400. |
-| 9 | Pause before each handover, start, Stop | I can inspect every handover and stop any run. Nothing happens after that. |
+| 2 | Start check | I press Start, but I do not pick the agents. Disha ranks the specialists and hands the invoice to Daksh. |
+| 3 | Wait for the handover to Sakshi | He counts eight delivered, one of them damaged, and finds his own reviewer. Sakshi has a different owner and reads the originals, not his copy. |
+| 4 | Point at the amounts | Seven units are usable: ₹5,600 can be paid, ₹2,400 is on hold. |
+| 5 | Press Impersonation | Maya signs as Daksh. The signature is wrong, so her claim is refused before anyone uses it. Nobody loses points, because we cannot prove who sent it. |
+| 6 | Press Fake reviews | Five accounts, five stars, no checked work. All five are refused. |
+| 7 | Press Bad work | Tej has the best record and claims all ten. Sakshi interrupts: only seven. Tej drops from 80 to 60, and Daksh takes over. |
+| 8 | Press Compare Tej and Daksh, move the slider | Same job, same rules, only the scores changed. Tej led before, Daksh leads after. With a penalty of 10, Tej would still be first. |
+| 9 | 4 source records, Delivered to 9, Check this case | New evidence, new answer: ₹6,400. |
+| 10 | Pause before each handover, start, approve once, Stop | I can approve every handover and stop any run. Nothing happens after that. |

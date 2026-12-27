@@ -40,14 +40,14 @@ function waiting({ scene, lead, workers, reviewers, draft }) {
   seat(scene, reviewers.others, 'reviewer', workers);
 }
 
-function ratings({ desk, scene, lead, who, attackerId }) {
+function ratings({ desk, scene, lead, attackerId }) {
   const refused = desk.events.filter((e) => e.refused).length;
   const { status } = desk.exercise;
   const done = status === 'finished';
   scene.places[attackerId] = { at: 'middle' };
   scene.stars = { sent: 5, refused };
   scene.paper = null;
-  scene.focus = attackerId;
+  scene.focus = done ? lead.chosen.id : attackerId;
   scene.title = { running: 'Five stars from five friends', finished: 'All five ratings refused', stopped: 'Stopped', failed: 'Something went wrong' }[status];
   scene.moods = { [attackerId]: done ? 'sad' : 'boast', [lead.chosen.id]: refused ? 'halt' : 'doubt' };
   scene.looks = { [attackerId]: done ? lead.chosen.id : 'viewer', [lead.chosen.id]: attackerId };
@@ -59,7 +59,6 @@ function ratings({ desk, scene, lead, who, attackerId }) {
     scene.moods = {};
     scene.speech = [];
   }
-  if (who(attackerId).id && done) scene.focus = lead.chosen.id;
 }
 
 function working(context) {

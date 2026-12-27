@@ -2,6 +2,8 @@
 
 Times are IST. This records what actually happened. Claude wrote this build from Aayush's brief; that brief and its plan were also developed with AI help. Entries are Claude's unless marked otherwise.
 
+The agents had English names until 28 December, 01:08. Entries before that use the old ones: Scout is now Disha, Dock is Daksh, Proof is Sakshi, Swift is Tej, Echo is Dhwani, Mirage is Maya, Gantry is Samarth, Pier is Dhruv and Puff is Gappu.
+
 ## 27 December 2026
 
 - **19:59** Empty workspace. Node 22.24 found, not the preferred 24. Chrome and ffmpeg available.
@@ -107,6 +109,35 @@ Checks after the redesign, 28 December 2026, about 00:15:
 - The demo video was recorded again, because the page had changed.
 - Not tested: Windows, Safari, Firefox, a real phone, a screen reader.
 
+## The team, 28 December 2026, from 01:08
+
+Aayush sent a new direction for the page: a small team of expressive people instead of numbered circles. He set the nine Hindi names, their looks and personalities, a table of which animation belongs to which event, sample lines of dialogue, the Hindi tagline, what to keep (colours, payment breakdown, exact unit chart), and the tools: Blender, Three.js, GSAP and GLB, all in JavaScript. He added two concept pictures he had generated, as a direction and not as something to copy. The work was done on a branch, so the version on `main` stayed ready to submit.
+
+How it was built:
+
+- **Characters.** Python scripts in `art/` model nine people from simple shapes, give them one shared 32-joint skeleton and 16 movements, and export GLB files through Blender. Nothing was downloaded, and no picture from the concepts is in the app.
+- **Scene.** `web/team/scene.js` turns engine state into who stands where, in what mood, who holds the invoice and who speaks. It is a plain function, so it has its own tests, and nothing can appear on stage that did not happen.
+- **Words.** Every number in a speech bubble comes from the records or the claim. Tej may boast, but he can only boast the count he really claimed.
+- **Engine.** The rules did not change. Runs now have longer pauses between steps so people can follow, and Skip ahead drops them.
+
+What was decided differently from the request, and why:
+
+- Buttons, labels and evidence stay in English, as the build brief asked. Names and dialogue are Hindi, with a short English line below for judges who do not read it.
+- The worker that fails steps back but stays in sight, because the change of score is the point.
+
+What went wrong on the way:
+
+- **Mistake: characters restarted their walk at every event,** and could vanish halfway out of the scene. They now keep walking if the goal has not changed.
+- **Mistake: heads turned too far.** When a movement came to rest, the next frame added the turn of the head again.
+- **Mistake: a handover was cut short** whenever anything else on the page was redrawn.
+- **Mistake: the headline gave the wrong reason** for a mismatch, because a score change came after the verdict in the event list.
+- **Mistake: people and names overlapped.** Feeding every step of every run to the page at eleven screen sizes found 87 kinds of collision. In the second search, Tej and Samarth even stood in the same spot. The 3D stage and the still pictures now share one layout, and tests check that nobody stands inside anybody else and that no names touch.
+- **Mistake: a phone did not follow the action.** A test scenario started from further down stayed below the fold, and during a handover the camera looked at an empty spot. Found by watching a whole run on a phone-sized screen, frame by frame.
+- **Mistake: errors without WebGL.** Three.js wrote errors to the console on a browser that cannot draw 3D. The page now checks first and shows pictures.
+- **Mistake: skipped pauses left timers running.** The tests passed but took 97 seconds to finish. Skipping and Stop now cancel the pause.
+- **Mistake: files too large.** The first export was 13 MB. Simpler curves and packing brought it to 4.3 MB.
+- **A missing test.** Nothing proved that Skip ahead cannot approve a waiting handover. It could not, and now a test says so.
+
 ## Design choices
 
 - **The real job continues after the impersonation attempt.** Dock therefore reaches 75 by the end. The report measures scores immediately around the attack and says so.
@@ -119,5 +150,5 @@ Checks after the redesign, 28 December 2026, about 00:15:
 
 ## People and AI
 
-- **Aayush** supplied the brief and plan (made with AI help), asked for the repository, created it on GitHub, brought in both audits, and sent the priorities for the page redesign. Anything he reviewed or changed outside this session is not recorded here.
-- **Claude** wrote the code, tests, documents and recordings, and chose which audit suggestions to change or decline.
+- **Aayush** supplied the brief and plan (made with AI help), asked for the repository, created it on GitHub, brought in both audits, sent the priorities for the page redesign, and set the direction for the team: names, looks, personalities, sample lines and tagline. Anything he reviewed or changed outside this session is not recorded here.
+- **Claude** wrote the code, tests, characters, documents and recordings, and chose which audit suggestions to change or decline.

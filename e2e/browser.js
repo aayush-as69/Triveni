@@ -165,41 +165,45 @@ test('the chart keeps true proportions, and the longest amount fits at every wid
     const cut = await page.evaluate(() => [...document.querySelectorAll('.amount strong')].filter((amount) => {
       const text = document.createRange();
       text.selectNodeContents(amount);
-      return text.getBoundingClientRect().right > document.querySelector('.result').getBoundingClientRect().right;
+      return text.getBoundingClientRect().right > amount.parentElement.getBoundingClientRect().right + 1; // into the next column
     }).length);
     assert.deepEqual([await noSideways(page), cut], [true, 0], `${width}px`);
   }
 });
 
-test('names, scores and words stay readable and inside the stage at every width', async (t) => {
+test('names, scores and words stay readable, apart and inside the stage at every width', async (t) => {
   const page = await fresh(t, { team: 'still' });
   await run(page, scenario['bad-work']);
   await page.locator('.stage.live').waitFor();
-  for (const [width, people] of [[320, 1], [390, 1], [768, 4], [1024, 4], [1440, 4]]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const [width, people] of [[320, 1], [390, 1], [768, 4], [1024, 4], [1366, 4], [1440, 4]]) {
+    await page.setViewportSize({ width, height: width === 1366 ? 768 : 900 });
     const layout = async () => page.evaluate(() => {
       const stage = document.querySelector('.stage').getBoundingClientRect();
       const inside = (e) => { const r = e.getBoundingClientRect(); return r.left >= stage.left - 1 && r.right <= stage.right + 1 && r.top >= stage.top && r.bottom <= stage.bottom + 1; };
       const shown = [...document.querySelectorAll('.caption')].filter((e) => !e.hidden);
       const bubbles = [...document.querySelectorAll('.bubble')].filter((e) => !e.hidden);
-      return { people: shown.length, inside: [...shown, ...bubbles].every(inside), bubbles: bubbles.length, smallest: Math.min(...[...shown, ...bubbles].flatMap((e) => [e, ...e.querySelectorAll('*')]).map((e) => parseFloat(getComputedStyle(e).fontSize))) };
+      const lines = (e) => { const range = document.createRange(); range.selectNodeContents(e); return [...range.getClientRects()].filter((r) => r.width > 0); };
+      const touching = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3;
+      const apart = shown.every((one, k) => shown.slice(k + 1).every((other) => !lines(one).some((a) => lines(other).some((b) => touching(a, b)))));
+      return { people: shown.length, apart, inside: [...shown, ...bubbles].every(inside), bubbles: bubbles.length, smallest: Math.min(...[...shown, ...bubbles].flatMap((e) => [e, ...e.querySelectorAll('*')]).map((e) => parseFloat(getComputedStyle(e).fontSize))) };
     });
     let seen;
     for (const deadline = Date.now() + PATIENCE; Date.now() < deadline; await sleep(50)) {
       seen = await layout();
-      if (seen.people === people && seen.inside && seen.bubbles === 1) break;
+      if (seen.people === people && seen.apart && seen.inside && seen.bubbles === 1) break;
     }
-    assert.deepEqual({ ...seen, smallest: seen.smallest >= 14 }, { people, inside: true, bubbles: 1, smallest: true }, `${width}px`);
+    assert.deepEqual({ ...seen, smallest: seen.smallest >= 14 }, { people, apart: true, inside: true, bubbles: 1, smallest: true }, `${width}px`);
     assert.ok(await noSideways(page), `${width}px`);
   }
 });
 
-test('the 3D team really draws, walks and hands things over', async (t) => {
+test('the 3D team is really drawn, and follows a run without errors', async (t) => {
   const page = await fresh(t, { width: 900, height: 700, team: 'moving' }, SLOW);
   await page.locator('.stage.live').waitFor();
+  await page.addStyleTag({ content: '.stage > :not(canvas) { opacity: 0 }' }); // only what the 3D part draws
   const picture = () => page.locator('.stage canvas').screenshot();
   const first = await picture();
-  assert.ok(first.length > 20_000, 'the canvas is not empty');
+  assert.ok(first.length > 60_000, `the canvas shows more than its background: ${first.length} bytes`);
   await press(page, 'Start check');
   await until(() => desk.network.events.some((e) => e.message?.type === 'accept'), 'the first handover');
   await caption(page, 'Daksh').waitFor();
@@ -249,9 +253,11 @@ test('on a phone, a scenario started from further down brings the team into view
     const { top, bottom } = document.querySelector('.stage').getBoundingClientRect();
     return top >= 0 && bottom <= document.querySelector('.bar').getBoundingClientRect().top;
   });
-  await saying(page, 'Counting the delivery');
-  const { x, width } = await caption(page, 'Tej').boundingBox();
-  assert.ok(Math.abs(x + width / 2 - PHONE.width / 2) < 12, 'whoever is working stands in the middle');
+  for (const [moment, name] of [['Reading the invoice', 'Disha'], ['Counting the delivery', 'Tej']]) {
+    await saying(page, moment);
+    const { x, width } = await caption(page, name).boundingBox();
+    assert.ok(Math.abs(x + width / 2 - PHONE.width / 2) < 12, `${name} is the one at work, so in the middle`);
+  }
   await button(page, 'Stop job').click();
   await settled(page);
   assert.equal(await headline(page), 'Stopped');
@@ -343,17 +349,19 @@ test('step mode by keyboard: focus finds the prompt, the approval is next, and n
   assert.equal(await focused(page), 'Hand off to Daksh');
   await page.keyboard.press('Tab');
   assert.equal(await focused(page), 'Stop job');
-  await page.setViewportSize({ width: 390, height: 560 }); // a phone zoomed in: controls would start out under the bar
-  await page.evaluate(() => scrollTo(0, 0));
-  for (const key of [...Array(25).fill('Tab'), ...Array(25).fill('Shift+Tab')]) {
-    await page.keyboard.press(key);
-    const hidden = await page.evaluate(() => {
-      const element = document.activeElement;
-      if (element === document.body || element.closest('.bar')) return null;
-      const { top, bottom } = element.getBoundingClientRect();
-      return bottom > document.querySelector('.bar').getBoundingClientRect().top || top < 0 ? element.textContent : null;
-    });
-    assert.equal(hidden, null);
+  for (const height of [560, 640, 700, 760, 820]) { // short and tall phones, so that something always starts out under the bar
+    await page.setViewportSize({ width: 390, height });
+    await page.evaluate(() => scrollTo(0, 0));
+    for (const key of [...Array(12).fill('Tab'), ...Array(12).fill('Shift+Tab')]) {
+      await page.keyboard.press(key);
+      const hidden = await page.evaluate(() => {
+        const element = document.activeElement;
+        if (element === document.body || element.closest('.bar')) return null;
+        const { top, bottom } = element.getBoundingClientRect();
+        return bottom > document.querySelector('.bar').getBoundingClientRect().top || top < 0 ? element.textContent : null;
+      });
+      assert.equal(hidden, null, `${key} at ${height}px`);
+    }
   }
 
   // Approve by keyboard, then stop from inside a profile.
