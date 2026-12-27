@@ -116,6 +116,9 @@ export class Actor {
       return Promise.resolve();
     }
     if (distance < 0.02) {
+      gsap.killTweensOf(position); // called back before setting off
+      if (this.walking) this.play(this.mood);
+      this.walking = false;
       this.turnTo(facing);
       return Promise.resolve();
     }

@@ -50,6 +50,7 @@ export class Theatre {
     this.actors = new Map();
     this.props = {};
     this.team = null;
+    this.running = false;
     this.slow = 0; // drawings in a row that took too long
     this.timer = new Timer();
     this.light();
@@ -143,7 +144,7 @@ export class Theatre {
   }
 
   /** Makes the stage match the team: who is where, their mood, who speaks and who holds the paper. */
-  show(team, { jump = false } = {}) {
+  show(team, { jump = !this.running || document.hidden } = {}) { // nobody walks while nobody can see it
     const seen = JSON.stringify({ ...team, captions: null, title: null });
     if (seen === this.seen && !jump) return; // something else on the page changed
     this.seen = seen;
@@ -287,6 +288,7 @@ export class Theatre {
   }
 
   start() {
+    this.running = true;
     this.renderer.setAnimationLoop((now) => {
       this.timer.update(now);
       if (this.still && !this.changed) return; // nothing moves, so there is nothing to draw
@@ -300,6 +302,7 @@ export class Theatre {
   }
 
   pause() {
+    this.running = false;
     this.renderer.setAnimationLoop(null);
     this.slow = 0;
   }

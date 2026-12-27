@@ -55,6 +55,11 @@ test('agents walk from place to place, and only jump when movement is switched o
   await arrival;
   assert.equal(walker.root.position.x, 2);
 
+  walker.walkTo(0, 0, 0);
+  walker.walkTo(2, 0, 0); // called back before taking a step
+  await sleep(250);
+  assert.deepEqual([walker.root.position.x, walker.walking], [2, false]);
+
   const still = await actor('disha', { still: true });
   still.walkTo(2, 0, 0);
   assert.equal(still.root.position.x, 2);
