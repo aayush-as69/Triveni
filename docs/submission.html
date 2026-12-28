@@ -6,31 +6,59 @@
 @font-face{font-family:Mukta;src:url(../node_modules/@fontsource/mukta/files/mukta-latin-ext-400-normal.woff2);font-weight:400;unicode-range:U+20A0-20C0}
 @font-face{font-family:Mukta;src:url(../node_modules/@fontsource/mukta/files/mukta-latin-ext-700-normal.woff2);font-weight:700;unicode-range:U+20A0-20C0}
 @font-face{font-family:Mukta;src:url(../node_modules/@fontsource/mukta/files/mukta-devanagari-600-normal.woff2);unicode-range:U+900-97F}
-@page{size:A4;margin:13mm 15mm}
-body{font:10pt/1.36 Mukta,sans-serif;color:#18222c;margin:0}
-h1{font-size:20pt;line-height:1.1;margin:0;padding-top:4pt}h1+p{margin:0 0 5pt;color:#56606a;border-bottom:1.5pt solid #18222c;padding-bottom:9pt}
-h2{font-size:11.5pt;margin:7pt 0 1pt;color:#0d665d}p{margin:0 0 3pt}
-table{border-collapse:collapse;width:100%;margin:2pt 0}td,th{text-align:left;vertical-align:top;padding:2pt 8pt 2pt 0;border-bottom:.5pt solid #bbb}
-.team{float:right;display:flex;gap:2mm}.team img{width:19mm;height:19mm}
+@font-face{font-family:Fraunces;src:url(../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-soft-normal.woff2);font-weight:100 900}
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{width:210mm;height:297mm;margin:0;padding:8mm 13mm 0;font:10pt/1.31 Mukta,sans-serif;color:#201b16;background:#fff;-webkit-print-color-adjust:exact}
+p,ol,h1,h2,table{margin:0;padding:0}
+h1,h2{font-family:Fraunces,serif;font-variation-settings:'SOFT' 100;color:#034935}
+h1{font-size:23pt;line-height:1.02;font-weight:900;letter-spacing:-.4pt;margin-top:3mm}
+h1 span{display:block;color:#201b16}
+h2{font-size:13pt;line-height:1.1;font-weight:850;margin:2.7mm 0 .7mm}
+header{display:grid;grid-template-columns:1fr 66mm;height:43.5mm;align-items:end}
+header>div{align-self:center}
+header>img{width:62mm;justify-self:end}
+.by{margin-top:1.6mm;color:#6b6259}
+.ticket{display:grid;grid-template-columns:1.35fr 1.35fr 1fr 1fr;border:.8pt solid #dcc5b0;border-radius:4mm;background:#fffaf2;padding:1.5mm 5mm}
+.ticket div+div{border-left:1.4pt dotted #cdb8a2;padding-left:4mm}
+.ticket b{display:block;font-size:16pt;line-height:1.12}
+.green{color:#034935}.brown{color:#8a4500}.red{color:#a5180d}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:7mm}
+table{width:100%;border-collapse:collapse}
+td{vertical-align:middle;padding:.75mm 3mm .75mm 0;border-bottom:.6pt solid #dcc5b0}
+tr:last-child td{border:0}
+td img{display:block;width:9.4mm;height:9.4mm}
+td:first-child{width:12mm}td:nth-child(2){width:45.5mm}td:last-child{width:46mm;padding-right:0}
+ol{columns:2;column-gap:7mm;list-style:none;counter-reset:n;margin:.4mm 0 .8mm}
+li{counter-increment:n;break-inside:avoid;padding-left:5mm;text-indent:-5mm}
+li::before{content:counter(n);display:inline-block;width:5mm;text-indent:0;color:#034935;font-weight:700}
+p+p{margin-top:.8mm}
 </style></head><body>
-<div class="team"><img src="../web/team/portraits/disha-head.webp" alt="Disha"><img src="../web/team/portraits/daksh-head.webp" alt="Daksh"><img src="../web/team/portraits/sakshi-head.webp" alt="Sakshi"></div>
-<h1>Triveni त्रिवेणी</h1>
-<p>Three agents. One verified decision.<br>Aayush Singh, Dumroo Hackathon 2026, Problem 2</p>
+<header><div>
+<img src="../web/landing/art/brand.svg" alt="Triveni" style="height:13mm;display:block">
+<h1><span>Three agents.</span>One verified decision.</h1>
+<p class="by">Aayush Singh, Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents</p>
+</div><img src="../web/landing/art/hero.webp" alt="Disha holds the invoice, Daksh unpacks the box, and Sakshi raises a finger."></header>
+<div class="ticket"><div>The invoice bills 10 hubs<b>₹8,000</b></div><div>The records show<b>8 came, 1 damaged</b></div><div class="green">Eligible<b>₹5,600</b></div><div class="brown">On hold<b>₹2,400</b></div></div>
 <h2>Design</h2>
-<p>A person asks for an invoice check and chooses no agents. <b>Disha</b> reads the request, compares the order with the invoice and asks the network for a receiving specialist. <b>Daksh</b> reads the receipt and inspection, makes a claim, then finds his own reviewer. <b>Sakshi</b> reopens all four records and tests the claim. For 10 hubs billed at ₹800, with 8 delivered and 1 damaged, the answer is ₹5,600 eligible and ₹2,400 on hold. Changing the counts changes the answer. On the page they are colleagues in a small 3D office who talk in Hindi, with English below. They act out only what the engine really did, every number they say comes from the records, and any run can be played again from its own event list.</p>
-<p>Discovery filters by skill, permission, availability and separate ownership, then ranks by trust. Every message is signed and tied to one job, assignment and step. Trust starts at 50 per skill: +5 for checked success, −20 for checked failure, kept between 0 and 100. It is hard to cheat because only work compared with the original records counts, the same work pays only once, a failure always costs the full 20, opinions are worth zero, and the server also checks the reviewer. A person can pause before each handover and stop any run; late answers are then ignored.</p>
+<p>A person asks for an invoice check and chooses no agents. <b>Disha</b> reads the request, compares the order with the invoice and asks the network for a receiving specialist. <b>Daksh</b> reads the receipt and inspection, makes a claim, then finds his own reviewer. <b>Sakshi</b> reopens all four records and tests the claim. Changing the counts changes the answer. On the page they are colleagues in a small 3D office who talk in Hindi, with English below. They act out only what the engine really did, and every number they say comes from the records.</p>
+<p>Discovery filters by skill, permission, availability and separate ownership, then ranks by trust. Every message is signed and tied to one job, assignment and step. Trust starts at 50 per skill: +5 for checked success, −20 for checked failure. It is hard to cheat because only work compared with the original records counts, the same work pays only once, a failure always costs the full 20, opinions are worth zero, and the server also checks the reviewer. A person can pause before each handover and stop any run; late answers are then ignored.</p>
 <h2>Attack results</h2>
-<table><tr><th>Attack</th><th>What the network did</th><th>Reputation</th></tr>
-<tr><td><b>Impersonation</b><br>Maya signs a claim as Daksh</td><td>The signature did not match Daksh’s key. Rejected before work or scoring. The real job finished correctly.</td><td>Daksh 70 → 70, Maya 50 → 50. The sender is unproven, so nobody is blamed.</td></tr>
-<tr><td><b>Fake reviews</b><br>Five accounts praise Gappu</td><td>All five identities were valid, but none had a checked assignment. Five refused, ranking unchanged.</td><td>Gappu 50 → 50</td></tr>
-<tr><td><b>Bad work</b><br>Tej claims all 10 units</td><td>Sakshi found 7, so the ₹8,000 claim was rejected. Disha hired Daksh instead and finished at ₹5,600.</td><td>Tej 80 → 60, Daksh 70 → 75</td></tr></table>
+<table>
+<tr><td><img src="../web/team/portraits/maya-head.webp" alt=""></td><td><b>Impersonation</b><br>Maya signs a claim as Daksh</td><td>The signature did not match Daksh’s key. Refused before any work or scoring. The real job finished correctly.</td><td>Daksh 70&nbsp;→&nbsp;70, Maya 50&nbsp;→&nbsp;50. The sender is unproven, so nobody is blamed.</td></tr>
+<tr><td><img src="../web/team/portraits/gappu-head.webp" alt=""></td><td><b>Fake reviews</b><br>Five accounts praise Gappu</td><td>All five identities were valid, but none had a checked assignment. Five refused, ranking unchanged.</td><td>Gappu 50 → 50</td></tr>
+<tr><td><img src="../web/team/portraits/tej-head.webp" alt=""></td><td><b>Bad work</b><br>Tej claims all 10 units</td><td>Sakshi found 7, so the ₹8,000 claim was rejected. Disha hired Daksh instead and finished at ₹5,600.</td><td>Tej 80 → <b class="red">60</b>, Daksh 70 → <b class="green">75</b></td></tr></table>
 <p><b>What would still get through:</b> false source records, owners who secretly collude, or a compromised registry.</p>
+<div class="two"><div>
 <h2>My own feature: Trust Replay</h2>
 <p>Inspired by a reviewer reconstructing a disputed invoice. It freezes the first selection and ranks it again with only the scores changed. Tej wins before the failure and Daksh wins after, with the exact record fields that caused it. A slider shows which penalties would have left Tej in front.</p>
+</div><div>
 <h2>Left out, and why</h2>
-<p>Language models: a wrong amount must be explainable, and the demo must run offline. Logins, a database and keys held by each owner: one person runs this on one computer, so one process is enough to show the rules. Taxes, part units and several items: they add arithmetic, not trust. Star ratings: easy to fake.</p>
+<p><b>Language models:</b> a wrong amount must be explainable, and the demo must run offline. <b>Logins, a database, keys held by each owner:</b> one process is enough to show the rules. <b>Taxes, part units, several items:</b> they add arithmetic, not trust. <b>Star ratings:</b> easy to fake.</p>
+</div></div>
 <h2>AI log</h2>
 <p><b>Used for:</b> AI helped develop the plan. Claude then wrote the code, tests, interface, 3D characters and documents from my briefs, and ran the checks. In the product, the only learned part is a small text classifier that reads the request.</p>
-<p><b>What it got wrong:</b> (1)&nbsp;The sample request was also a training phrase, so its 100% match was memorised. (2)&nbsp;A worker could address a verdict about its own work. (3)&nbsp;After a page refresh, a correct amount could sit beside the wrong counts. (4)&nbsp;Repeating one easy job kept raising trust, and at 100 a false claim cost nothing. (5)&nbsp;Stop did not stop the fake-review run. (6)&nbsp;One malformed request crashed the server. (7)&nbsp;The chart made 2 bad units in 100 look like almost half. (8)&nbsp;In the 3D team, names and even people overlapped. (9)&nbsp;After a test scenario, its bad agent stayed and took my next job. (10)&nbsp;A link to the evidence page opened a blank screen. Its own checks exposed 1, 2 and 8, and three audits the rest. Each now has a test.</p>
-<p><b>Changed or rejected:</b> I set the build brief, with AI help, and ruled out hosted models, blockchain and logins. I brought in three audits and sent the priorities for a redesign. Then I replaced its numbered circles with a team of people, and set their Hindi names, looks, personalities, sample lines and tagline, with two concept pictures I generated. Last, I sent new dialogue, reactions and reading times, and a plan for lighter 3D. Rejected: user accounts for hosting, which are out of scope, and refusing Stop from an outdated tab. Stopping is always safe, so only approval must match the step on screen.</p>
+<p><b>What it got wrong:</b> its own checks exposed 1, 2 and 8, and three audits the rest. Each now has a test.</p>
+<ol><li>The sample request was also a training phrase, so its 100% match was memorised.</li><li>A worker could address a verdict about its own work.</li><li>After a refresh, a correct amount could sit beside the wrong counts.</li><li>Repeating one easy job kept raising trust, and at 100 a false claim cost nothing.</li><li>Stop did not stop the fake-review run.</li><li>One malformed request crashed the server.</li><li>The chart made 2 bad units in 100 look like almost half.</li><li>In the 3D team, names and even people overlapped.</li><li>After a test scenario, its bad agent stayed and took my next job.</li><li>A link to the evidence page opened a blank screen.</li></ol>
+<p><b>Changed or rejected:</b> I set the build brief, with AI help, and ruled out hosted models, blockchain and logins. I brought in three audits and sent the priorities for a redesign. Then I replaced its numbered circles with a team of people, and set their Hindi names, looks, personalities, sample lines and tagline, with two concept pictures I generated. I sent new dialogue, reactions and reading times, a plan for lighter 3D, and the design of the logo and landing page. Rejected: user accounts, which are out of scope, and refusing Stop from an outdated tab. Stopping is always safe, so only approval must match the step on screen.</p>
 </body></html>

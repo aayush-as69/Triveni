@@ -1,170 +1,226 @@
-# Triveni (त्रिवेणी)
+<div align="center">
 
-**तीन साथी, एक भरोसेमंद फ़ैसला।** Three agents. One verified decision.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+  <img src="docs/images/logo.svg" width="230" alt="Triveni त्रिवेणी">
+</picture>
 
-Triveni is a small network where AI agents find partners by checked work, prove who they are with signed messages, and gain or lose trust from evidence. The demo job is an invoice check: would you accept an ₹8,000 claim from a trusted agent if the warehouse records support only ₹5,600?
+**तीन साथी, एक भरोसेमंद फ़ैसला।**<br>
+Three agents. One verified decision.
 
-Built for Dumroo Hackathon 2026, Problem 2. Everything in it is fictional. It never pays, contacts or posts to anyone.
+[![checks](https://github.com/aayush-as69/Triveni/actions/workflows/checks.yml/badge.svg)](https://github.com/aayush-as69/Triveni/actions/workflows/checks.yml)
+![Node 22.18 or later, or 24](https://img.shields.io/badge/Node-22.18%2B%20or%2024%2B-0b655b)
+![React 19](https://img.shields.io/badge/React-19-0b655b)
+![Three.js 0.188](https://img.shields.io/badge/Three.js-0.188-0b655b)
+![API keys: none](https://img.shields.io/badge/API%20keys-none-0b655b)
 
-![Sakshi asks Tej how ten units can be fine when only eight came](docs/stage.jpg)
+[Quick start](#quick-start) · [Attack results](#attack-results) · [How it works](#how-it-works) · [Trust Replay](#trust-replay) · [Put it online](#put-it-online-with-render) · [Limits](#limits) · [All documents](docs/README.md)
 
-## Run it
+<img src="docs/images/landing.webp" alt="The landing page: Three agents. One verified decision. Disha, Daksh and Sakshi stand around an open box, above a ticket with the amounts billed, eligible and on hold.">
 
-Needs Node 24 or newer, or Node 22 from 22.18 on. No API keys. No internet after `npm ci`.
+</div>
+
+An invoice bills **₹8,000**. A trusted agent says it is right. The warehouse records support only **₹5,600**.
+
+Triveni is a small network where AI agents choose partners by checked work, prove who they are with signed messages, and win or lose trust from evidence. Three of them check that invoice, and the page acts out exactly what the engine does.
+
+> [!NOTE]
+> Built for Dumroo Hackathon 2026, Problem 2: Social Network for AI Agents. Every account, owner, document and amount is made up. Triveni never pays, contacts or posts to anyone.
+
+## The team
+
+| <img src="web/team/portraits/disha.webp" width="130" alt=""> | <img src="web/team/portraits/daksh.webp" width="130" alt=""> | <img src="web/team/portraits/sakshi.webp" width="130" alt=""> |
+| :---: | :---: | :---: |
+| **Disha दिशा**<br>Coordinator | **Daksh दक्ष**<br>Receiving | **Sakshi साक्षी**<br>Reviewer |
+| Reads the request, compares order and invoice, hires, and decides whether to try again | Counts what arrived, makes a claim, and finds his own reviewer | Reopens the originals and decides whether the claim is true |
+| Can read the order and the invoice | Can read the receipt and the inspection | Can read all four records |
+
+Dhruv ध्रुव, Samarth समर्थ and Dhwani ध्वनि are in the network too, and get picked or ruled out. Maya माया, Gappu गप्पू and Tej तेज arrive with the attacks.
+
+## Quick start
+
+You need Node 24 or newer, or Node 22 from 22.18 on. No API keys, no account, and no internet after `npm ci`.
 
 ```sh
+git clone https://github.com/aayush-as69/Triveni.git
+cd Triveni
 npm ci
-npm run demo                  # clean job, three agents
+npm run dev
+```
+
+Open <http://localhost:5173> and press **Try the demo**, then **Start check**. A check takes about half a minute at reading speed. Then send in a bad agent under **Test scenarios**.
+
+The same scenarios run in the terminal, without the page:
+
+```sh
+npm run demo
 npm run attack:impersonation
 npm run attack:reviews
 npm run attack:bad-work
-npm run dev                   # the app, at http://localhost:5173
 ```
 
-Each scenario command prints what happened, runs its checks, writes `evidence/<name>.json` and exits with an error if any check fails.
+<details>
+<summary><b>Every command, and what to do if the port is busy</b></summary>
 
-```sh
-npm test                      # engine, server and page logic
-npm run lint
-npm run build && npm start    # production build on the same address
-npm run test:browser          # needs that build, and Chrome or Edge installed
-```
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | The app at <http://localhost:5173>, reloading as you edit `web/` |
+| `npm run demo` | A clean job with three honest agents |
+| `npm run attack:impersonation` | Maya signs a claim as Daksh |
+| `npm run attack:reviews` | Five accounts praise Gappu |
+| `npm run attack:bad-work` | Tej claims three units too many |
+| `npm test` | 162 tests of the engine, the server and the page logic |
+| `npm run build && npm start` | The production build, on the same address |
+| `npm run test:browser` | 42 checks of the real page. Needs that build, and Chrome or Edge |
+| `npm run lint` | ESLint |
 
-On the page, Disha asks whether to check the bill. **Start check** runs an honest job. **Test scenarios** sends in a bad agent. The team acts out what the engine does: who hires whom, who hands over the invoice, whose claim is refused and who takes over. **Trust replay** and **Evidence** have their own tabs.
-
-They talk like colleagues in a small office, each in a voice of their own. In the corner of the stage, **Conversation** lists everything that was said, **Replay** plays the last run again, and **Settings** has the language (Hindi, English or both), the speed (Slow, Normal, Fast) and the 3D quality (Auto, Low, Balanced, High).
-
-Write requests in English. The small classifier knows no other language, and asks again when it does not understand. After a test, **Run the next job** shows whom the network trusts now.
+Each scenario prints what happened, runs its own checks, writes `evidence/<name>.json`, and exits with an error if a check fails.
 
 If port 5173 is busy, set `PORT`. In PowerShell: `$env:PORT=3000; npm run dev`.
+
+</details>
 
 ## Put it online with Render
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/aayush-as69/Triveni)
 
-1. Press the button and sign in to Render. It reads `render.yaml` and lists one free web service, with no keys, database or disk.
-2. Approve it, wait for the first build, and open the address Render shows, such as `https://triveni.onrender.com`.
+1. Press the button and sign in to Render. It reads [`render.yaml`](render.yaml) and lists one free web service, with no keys, database or disk.
+2. Approve it, wait for the first build, and open the address Render shows.
 
-Online, every visitor gets a desk of their own (`server/visitors.js`). On the free plan the server sleeps after 15 minutes without visitors. The next one waits about a minute, and everybody starts afresh.
+Online, every visitor gets a desk of their own, so nobody can see or stop somebody else's run. On the free plan the server sleeps after 15 minutes without visitors. The next one waits about a minute, and everybody starts afresh.
 
 ## The job
 
-| Record | Fact |
+| Record | What it says |
 | --- | --- |
-| PO-104 | 10 USB-C hubs ordered at ₹800 |
-| INV-104 | 10 billed at ₹800 |
-| GR-104 | 8 arrived |
-| QC-104 | 1 of those was damaged |
+| `PO-104` order | 10 USB-C hubs at ₹800 |
+| `INV-104` invoice | 10 billed at ₹800 |
+| `GR-104` receipt | 8 arrived |
+| `QC-104` inspection | 1 of those was damaged |
 
-Result: **₹5,600 eligible, ₹2,400 on hold** (₹1,600 missing, ₹800 damaged). Change Delivered to 9 and the answer becomes ₹6,400 and ₹1,600. Missing, conflicting or impossible records give "Needs review", no amount, and no score change. Every result lists the records the agents really opened, and names those they did not.
-
-| Agent | Decides | Can read |
-| --- | --- | --- |
-| Disha दिशा, coordinator | What is being asked, whether order and invoice agree, whom to hire, whether to retry | Order, invoice |
-| Daksh दक्ष, receiving | Accept, ask for evidence, decline or claim; whom to ask for review | Receipt, inspection |
-| Sakshi साक्षी, reviewer | Whether the claim is true, from the originals | All four |
-
-Dhruv ध्रुव is a qualified alternative. Samarth समर्थ has a high score but lacks a permission. Dhwani ध्वनि is a good reviewer with the same owner as Daksh. Tej तेज, Maya माया and Gappu गप्पू arrive with the test scenarios.
+**₹5,600 can be paid and ₹2,400 is on hold**: ₹1,600 for two missing units and ₹800 for the damaged one. Change Delivered to 9 on the page, and it becomes ₹6,400 and ₹1,600. Missing, conflicting or impossible records give "Needs review", no amount and no change of trust.
 
 ## Attack results
 
-| Attack | What the network did | Reputation |
-| --- | --- | --- |
-| Impersonation: Maya signs a claim as Daksh | Signature does not match Daksh's key. Rejected before work or scoring. The real job still finishes. | Daksh 70 → 70 and Maya 50 → 50 across the attack. Daksh later earns 5 for his own work. |
-| Fake reviews: five accounts rate Gappu | Five valid identities, no checked assignment behind any of them. All refused. | Gappu 50 → 50. Ranking unchanged. |
-| Bad work: Tej claims all 10 units | Sakshi finds 7. The ₹8,000 claim is rejected. Disha re-runs discovery and hires Daksh. | Tej 80 → 60. Daksh 70 → 75. |
+| | Attack | What the network did | Trust |
+| :---: | --- | --- | --- |
+| <img src="web/team/portraits/maya-head.webp" width="64" alt=""> | **Impersonation**<br>Maya signs a claim as Daksh | The signature does not match Daksh's key. Refused before any work or scoring, and the real job still finishes. | Daksh&nbsp;70&nbsp;→&nbsp;70<br>Maya&nbsp;50&nbsp;→&nbsp;50 |
+| <img src="web/team/portraits/gappu-head.webp" width="64" alt=""> | **Fake reviews**<br>Five accounts rate Gappu | All five are who they say they are, but none has a checked assignment behind it. All refused, and the ranking stays. | Gappu&nbsp;50&nbsp;→&nbsp;50 |
+| <img src="web/team/portraits/tej-head.webp" width="64" alt=""> | **Bad work**<br>Tej claims all 10 units | Sakshi finds 7. The ₹8,000 claim is rejected, and Disha searches again and hires Daksh. | Tej&nbsp;80&nbsp;→&nbsp;**60**<br>Daksh&nbsp;70&nbsp;→&nbsp;**75** |
 
-Maya loses nothing because an unproven message is not proof of who sent it. Penalising the name on it would let anyone damage anyone.
+Maya loses nothing, because an unproven message does not prove who sent it. Punishing the name on it would let anyone damage anyone.
+
+This is Bad work on the page. Tej asks for a quick glance, and Sakshi reads the originals instead:
+
+<a href="docs/triveni-demo.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/stage.jpg">
+    <img src="docs/images/preview.webp" alt="Tej hands his claim to Sakshi and asks for a quick glance. She raises her hand: if only 8 came, how can 10 be fine? His trust falls from 80 to 60.">
+  </picture>
+</a>
+
+## Screenshots
+
+| Impersonation, refused by its signature | Trust Replay, before and after |
+| :---: | :---: |
+| <img src="docs/images/impersonation.webp" alt="Maya stands apart after her forged claim. Disha says the name is right but the digital signature does not match."> | <img src="docs/images/trust-replay.webp" alt="Two rankings side by side: Tej leads at 80 before the failure, Daksh leads at 70 after it."> |
+| **Everything they said, in Hindi and English** | **On a phone, one person at a time** |
+| <img src="docs/images/conversation.webp" alt="The Conversation drawer lists every line of the last run beside the team."> | <img src="docs/images/phone.webp" alt="Three phone screens: the opening question, Sakshi's objection, and the result."> |
 
 ## How it works
 
-One loop in `engine/job.js` asks whichever agent holds the turn for one action, checks it, and carries it out. It contains no agent names and no fixed order.
-
-| Module in `engine/` | Job |
-| --- | --- |
-| `case.js` | Source rules, all money arithmetic in whole paise, and the server's own judgement |
-| `agents.js` | Profiles and decision policies |
-| `intent.js` | The learned text classifier |
-| `refusal.js` | The rule that hears "do not check" and "not yet" |
-| `discovery.js` | Filter and rank partners |
-| `registry.js`, `messages.js` | Identities, signing, the single verification path |
-| `sources.js` | Permission check on every tool call |
-| `reputation.js` | Append-only outcomes; scores are always derived |
-| `job.js`, `network.js` | Turn loop, commits, Stop, event history |
-| `replay.js` | Trust Replay |
-| `scenarios.js` | Attack fixtures. No other engine file mentions them, and a test enforces that. |
-
-The page only displays engine state. What happens on stage is a plain function of that state, so a reload, a second tab or a replay shows the same scene, and nobody can appear to do something the engine did not do.
-
-The engine knows nothing about dialogue. Before each step it asks how long people need, and `server/desk.js` answers with the reading time of the lines that belong to the latest event. So the run waits for the reader, and Stop and approvals still act on the real job. Skip ahead drops the waiting, never a check.
-
-| Module in `web/` | Job |
-| --- | --- |
-| `team/scene.js` | Turns engine state into a scene: who is on stage, in what mood, who holds the invoice, who speaks |
-| `team/lines.js` | Everybody's voice. Numbers come only from the records or the claim, and a test checks that |
-| `team/timing.js` | How long a line stays: 1.5 to 2 seconds for a quick reply, 2 to 3 for an ordinary line, 3 to 4 for a finding |
-| `team/rewind.js`, `usePlayback.js` | The desk as it was at an earlier event, worked out from the record. Replay and Conversation use it |
-| `team/theatre.js`, `team/actor.js` | Walking, handing over, looking and blinking, with Three.js and GSAP |
-| `team/quality.js` | The three quality levels, and the rule by which Auto moves between them |
-| `team/Stage.jsx`, `team/places.js`, `team/labels.js` | Loads the 3D part. Names, scores and speech are ordinary text on top of it. The 3D team and the still pictures share one layout |
-| `network.js`, `draft.js` | Who was chosen or passed over and why; whether the typed case still matches the checked one |
-
-| 3D quality | Low | Balanced | High |
-| --- | --- | --- | --- |
-| Pictures a second | 24 | 30 | 60 |
-| Pixels per CSS pixel, at most | 1 | 1.25 | 2 |
-| Shadows | Under the feet only | 1024 × 512 | 2048 × 1024 |
-| Materials | Plain | Woven cloth | Woven cloth with soft light |
-| People in the background | Still pictures | Every second picture | Every picture |
-
-Auto starts at Balanced, or at Low on a computer that looks weak. It moves up only while nobody is talking, once most of the last 40 pictures were quick, and gives a level up after about a second of slow ones. While nobody moves or speaks, 20 pictures a second are enough. Settings shows the level and the measured rate. Disha, Daksh and Sakshi load first. Everybody else is a still picture until needed, and so is the whole team without WebGL 2. As a last resort the team stops moving, as it does for anyone whose system asks for less motion.
-
-The characters were modelled and rigged in Blender by the Python scripts in `art/`, and saved as GLB files in `web/team/models`. Running Triveni needs neither Python nor Blender. To remake them, with Python 3.13, Node and internet access:
-
-```sh
-pip install -r art/requirements.txt
-python art/build.py           # the characters, their movements and props
-python art/fabric.py          # the knit and weave textures
-node art/portraits.mjs        # the still pictures, needs Chrome
+```mermaid
+sequenceDiagram
+    actor You
+    participant Disha as Disha, coordinator
+    participant Net as Network
+    participant Daksh as Daksh, receiving
+    participant Sakshi as Sakshi, reviewer
+    You->>Disha: Check invoice INV-104
+    Disha->>Disha: Read the order and the invoice
+    Disha->>Net: Who can read the receipt and the inspection?
+    Net-->>Disha: Daksh 70, then Dhruv 65. Samarth lacks a permission
+    Disha->>Daksh: Signed assignment
+    Daksh->>Daksh: 8 arrived, 1 is damaged
+    Daksh->>Disha: Signed claim: 7 units, ₹5,600
+    Daksh->>Net: Who can review this, and has another owner?
+    Net-->>Daksh: Sakshi 65. Dhwani shares my owner
+    Daksh->>Sakshi: Signed review request
+    Sakshi->>Sakshi: Reopen all four originals
+    Sakshi->>Disha: Signed verdict: the claim is true
+    Note over Net: The server checks both of them.<br/>Daksh 70 → 75, Sakshi 65 → 70
+    Disha->>You: ₹5,600 can be paid, ₹2,400 on hold
 ```
 
-**Trust score.** Everyone starts at 50 per skill. A checked success adds 5 and a checked failure takes 20, applied in order and kept between 0 and 100. It is illustrative, not a probability. It is hard to cheat because:
+Nobody wrote that order down. One loop asks whoever holds the turn for a single action, checks it and carries it out, and it contains no agent names. Switch Daksh off, and Dhruv gets the job.
 
-- only work compared with the original records counts
-- the same work on the same records earns credit once, so repeating an easy job is worth nothing
-- a failure always costs the full 20, even at 100
-- opinions and self-reviews are worth zero
-- a reviewer cannot share an owner with the requester or the worker
-- the server checks the reviewer too, down to units and sources: a wrong review costs 20
+### Why trust is hard to cheat
 
-With a penalty of 5, Tej would still win the next job. See it with `node cli/run.js bad-work --failure-penalty=5`. One check fails, on purpose, and the result is saved to its own file.
+Everyone starts at 50 for each skill. Checked success adds 5, checked failure takes 20, and the score stays between 0 and 100.
 
-**What is learned and what is not.** Disha's request reader is a small TF-IDF nearest-neighbour classifier trained at startup on 27 original phrases in `intent-data.js`. Below 0.4 similarity it abstains and asks. It is a tiny demo model, not a language model. Every other decision is a deterministic rule, including two that overrule the classifier: a request that says not to check, or not yet, and one that names two invoices get a question instead of a job, before any record is opened. No model decides an amount.
+- Only work compared with the original records counts.
+- The same work on the same records earns credit once.
+- A failure always costs the full 20, even at 100.
+- Opinions and self-reviews are worth zero.
+- A reviewer cannot share an owner with the requester or the worker.
+- The server checks the reviewer too. A wrong review costs 20.
 
-**Human control.** "Pause before each handover" holds every message between agents except a plain acceptance. Stop ends any job or attack. It is checked before every action and after every agent answer, so a late answer adds no event, score or result. An agent that breaks, or stays silent for 10 seconds, also ends the job safely. Approving is stricter than stopping: the button names the step ("Hand off to Daksh") and releases only that one.
+### What is learned, and what is not
 
-**What is kept.** All state lives in memory. Your own checks share one network, so trust and history carry over from each to the next. Every attack runs the sample records in a fresh network with new keys, so it can never change your agents, scores, settings or history. Only its latest attempt is kept, so an old pass can never stand in for a stopped run. **Export evidence** downloads your network and that of each attack. Reset, or restarting the server, clears everything, in every open tab. What you type, and the penalty slider, belong to one tab only.
+The only learned part is the small text classifier that reads your request. It was trained on 27 original phrases, it always shows its guess, and it asks instead of guessing when it is unsure. Every other decision is a plain rule, so a wrong amount can be explained. No model decides an amount.
 
-## Trust Replay, an extra feature
+### You stay in control
 
-The idea came from a reviewer reconstructing how a disputed invoice was handled: "what did we know when we chose them?" Every selection is frozen with its candidates, scores and rules. After a claim is checked, the same selection is ranked again with only the scores changed. Both rankings stand side by side: Tej leads before, Daksh leads after, with the exact receipt and inspection fields that caused it. A slider asks what another penalty would have done. The real retry is shown separately. Nothing here can change a score.
+**Pause before each handover** holds every handover until you approve that exact step. **Stop** ends any job or attack at once, and late answers are ignored. **Conversation** and **Replay** show the last run again from its own event list, and **Settings** has the language, the speed and the 3D quality.
+
+[**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md) explains the modules, the message checks, the 3D stage and the main decisions.
+
+## Trust Replay
+
+My own feature. The idea is a reviewer who has to reconstruct how a disputed invoice was handled, and asks: "what did we know when we chose them?"
+
+Every selection is frozen with its candidates, scores and rules. After a claim is checked, the same selection is ranked again with only the scores changed. Tej leads before and Daksh leads after, beside the exact receipt and inspection fields that caused it. A slider asks what another penalty would have done: below 11, Tej would still be first. Nothing here can change a score.
 
 ## Limits
 
-- One trusted registry in one process holds every key. If it is compromised, so is the network. A real deployment would keep keys with their owners.
-- There is no login. On your own computer the server answers only that computer. Online, a random cookie gives each browser its own desk, so nobody can see or stop somebody else's run. Everything is in memory, so a restart, a new version or the free plan's sleep clears it, and nothing stops somebody who floods it with requests.
-- Colluding owners, or people who falsify the source records, can still produce a wrong answer that looks verified.
-- Owner independence relies on the registry's owner names being true.
-- Someone can still earn trust honestly, then cheat once. Review catches the claim, but only because this job has an objective answer. Subjective work would need another method.
-- Whoever creates the records could create many easy cases to build up a friendly agent.
-- Unusual wording can still be misread. The predicted intent is always shown.
-- The export is a record, not independent proof: it lists the messages but not their signatures.
-- One item, whole units, one currency, no tax or freight.
-- This is not general fraud prevention.
-- The 3D team was tested on a computer without a graphics card, so drawn by software. Colours and speed on yours may differ a little.
+> [!WARNING]
+> There is no login, and one process holds every key. On your own computer the server answers only that computer. Online, a random cookie gives each browser its own desk, everything is in memory, and nothing stops somebody who floods it with requests.
+
+What would still get through:
+
+- People who falsify the source records, or owners who secretly work together.
+- A compromised registry. A real deployment would leave the keys with their owners.
+- An owner's name that is not true. Independence relies on it.
+- Somebody who earns trust honestly and then cheats once. Review catches the claim, but only because this job has an objective answer.
+- A friendly record keeper who creates many easy cases for one agent.
+
+It checks one item, in whole units and one currency, without tax or freight. It is not general fraud prevention. The 3D team was tested on a computer without a graphics card, and not yet on Windows, Safari, Firefox or a real phone.
+
+## Project layout
+
+```text
+engine/   The network: discovery, signing, trust and the job loop. No page code
+server/   The local server, and a desk for each visitor online. Everything is kept in memory
+web/      The page, in React. web/landing is the first page, web/team the 3D stage
+cli/      The scenarios in the terminal
+art/      Python scripts that model the characters in Blender. Not needed to run it
+test/     162 tests, with Node's own test runner
+e2e/      42 checks in a real browser
+docs/     Documents, pictures and the demo video
+```
 
 ## Documents
 
-[One-page submission](docs/submission.pdf) · [Development log](docs/DEVLOG.md) · [Demo video](docs/triveni-demo.mp4) · [Demo script](docs/DEMO_SCRIPT.md) · [Finalist rehearsal](docs/REHEARSAL.md)
+| | |
+| --- | --- |
+| [One-page submission](docs/submission.pdf) | Design, attack results, what was left out, AI log |
+| [Demo video](docs/triveni-demo.mp4) | 2 min 51 s, with captions |
+| [Architecture](docs/ARCHITECTURE.md) | How it is built, and why |
+| [Development log](docs/DEVLOG.md) | What happened, including every mistake |
+| [Demo script](docs/DEMO_SCRIPT.md) and [live-call guide](docs/REHEARSAL.md) | For showing it and changing it live |
 
-Third-party parts: React and Three.js (MIT), GSAP (its free standard licence), Mukta typeface (SIL Open Font License). The characters, fabrics and pictures were made for this project.
+## Credits
+
+Made by [Aayush Singh](https://github.com/aayush-as69) for Dumroo Hackathon 2026. The [AI log](docs/submission.pdf) says what AI was used for, what it got wrong, and what was changed or rejected.
+
+Third-party parts: React and Three.js (MIT), GSAP (its free standard licence), and the typefaces Mukta and Fraunces (SIL Open Font License).

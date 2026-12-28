@@ -16,6 +16,7 @@ import { TestReports } from './TestReports.jsx';
 import { Rankings } from './Rankings.jsx';
 import { EventList } from './EventList.jsx';
 import { Profile } from './Profile.jsx';
+import brand from './landing/art/brand.svg';
 
 const TABS = [['workspace', 'Workspace'], ['replay', 'Trust replay'], ['evidence', 'Evidence']];
 
@@ -26,14 +27,17 @@ function bringIntoView(stage) {
   if (top < 0 || bottom > innerHeight - bar) stage.scrollIntoView({ block: 'start' });
 }
 
-export function App() {
+export default function App({ arrived }) {
   const { desk, error, act, dismiss } = useDesk();
   if (!desk) return <main className="loading">{error ? error.message : 'Opening the desk…'}</main>;
-  return <Desk desk={desk} error={error} act={act} dismiss={dismiss} />;
+  return <Desk {...{ desk, error, act, dismiss, arrived }} />;
 }
 
-/** The open tab lives in the address, so links, Back and reload all work. */
-function useTab() {
+/**
+ * The open tab lives in the address, so links, Back and reload all work. The landing page
+ * also links to one agent, and to the test scenarios.
+ */
+function useTab(arrived) {
   const read = () => location.hash.slice(1);
   const [hash, setHash] = useState(read);
   useEffect(() => {
@@ -42,9 +46,10 @@ function useTab() {
     return () => removeEventListener('hashchange', change);
   }, []);
   const report = hash.startsWith('report-') ? hash : null;
+  const agent = hash.startsWith('agent-') ? hash.slice('agent-'.length) : null;
   const tab = report ? 'evidence' : TABS.some(([id]) => id === hash) ? hash : 'workspace';
 
-  const first = useRef(true);
+  const first = useRef(!arrived);
   useEffect(() => {
     const opening = first.current;
     first.current = false;
@@ -55,17 +60,18 @@ function useTab() {
     if (target.id !== tab) target.scrollIntoView();
     target.focus({ preventScroll: true });
   }, [hash, report, tab]);
-  return { tab, report };
+  return { tab, report, agent };
 }
 
-function Desk({ desk, error, act, dismiss }) {
+function Desk({ desk, error, act, dismiss, arrived }) {
   const { job, busy, defaults, networkId, exercise } = desk;
   const sample = { request: defaults.request, form: toForm(defaults.inputs) };
-  const { tab, report } = useTab();
+  const { tab, report, agent } = useTab(arrived);
   const [draft, setDraft] = useState(() => firstDraft(desk));
   const [stepMode, setStepMode] = useState(false);
   const [starting, setStarting] = useState(null); // what was just pressed, until the server has answered
-  const [profileId, setProfileId] = useState(null);
+  const [profileId, setProfileId] = useState(agent);
+  useEffect(() => setProfileId(agent), [agent]);
   const [talkOpen, setTalkOpen] = useState(false);
   const [soon, setSoon] = useState(null); // a character a person is about to call
   const [language, setLanguage] = useRemembered('language', LANGUAGES);
@@ -121,10 +127,7 @@ function Desk({ desk, error, act, dismiss }) {
   return (
     <>
       <header className="masthead">
-        <a className="brand" href="#workspace">
-          <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M2 5c40 0 34 15 60 15M2 20h60M2 35c40 0 34-15 60-15" /><path className="joined" d="M62 20h28" /></svg>
-          <h1>Triveni <span lang="hi">त्रिवेणी</span></h1>
-        </a>
+        <h1><a className="brand" href="#home"><img src={brand} width="188" height="53" alt="Triveni, about this project" /></a></h1>
         <nav aria-label="Pages">
           {TABS.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}>{label}</a>)}
         </nav>

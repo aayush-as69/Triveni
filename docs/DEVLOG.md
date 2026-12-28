@@ -2,7 +2,23 @@
 
 Times are IST. This records what actually happened. Claude wrote this build from Aayush's brief; that brief and its plan were also developed with AI help. Entries are Claude's unless marked otherwise.
 
-The agents had English names until 28 December, 01:08. Entries before that use the old ones: Scout is now Disha, Dock is Daksh, Proof is Sakshi, Swift is Tej, Echo is Dhwani, Mirage is Maya, Gantry is Samarth, Pier is Dhruv and Puff is Gappu.
+## At a glance
+
+| Started | Part | What came out of it | Commit | Tests | Browser checks |
+| --- | --- | --- | --- | ---: | ---: |
+| 27 Dec, 19:59 | [First version](#27-december-2026) | Engine, server, page and three attacks | [`b5f9d07`](https://github.com/aayush-as69/Triveni/commit/b5f9d07) | 65 | by hand |
+| 27 Dec, 21:18 | [First audit](#the-audit-27-december-2026-from-2118) | 20 findings: trust, Stop, evidence and bad input | [`1f85371`](https://github.com/aayush-as69/Triveni/commit/1f85371) | 93 | 11 |
+| 27 Dec, 23:13 | [Interface audit](#the-interface-audit-27-december-2026-from-2313) | The page rebuilt around the network | [`f64ddf1`](https://github.com/aayush-as69/Triveni/commit/f64ddf1) | 98 | 14 |
+| 28 Dec, 01:08 | [The team](#the-team-28-december-2026-from-0108) | Nine 3D characters with Hindi names | [`171883b`](https://github.com/aayush-as69/Triveni/commit/171883b) | 116 | 19 |
+| 28 Dec, 07:13 | [Third audit](#the-third-audit-28-december-2026-from-0713) | 13 findings: links, separate networks, late answers | [`a932629`](https://github.com/aayush-as69/Triveni/commit/a932629) | 135 | 30 |
+| 28 Dec, 13:43 | [The coworkers](#the-coworkers-28-december-2026-from-1343) | Natural conversations, reading time, lighter 3D | [`c0c2594`](https://github.com/aayush-as69/Triveni/commit/c0c2594) | 152 | 37 |
+| 28 Dec, 16:56 | [Documents and landing page](#the-documents-and-the-landing-page-28-december-2026-from-1656) | New logo, landing page, README and one-page submission | | 162 | 42 |
+| 28 Dec, 17:16 | [Ready for Render](#ready-for-render-28-december-2026-from-1716) | A desk for every visitor, and `render.yaml` | [`d081827`](https://github.com/aayush-as69/Triveni/commit/d081827) | 160 | 37 |
+
+Every mistake is marked **Mistake** where it happened. [Design choices](#design-choices) and [who did what](#people-and-ai) are at the end.
+
+> [!NOTE]
+> The agents had English names until 28 December, 01:08. Entries before that use the old ones: Scout is now Disha, Dock is Daksh, Proof is Sakshi, Swift is Tej, Echo is Dhwani, Mirage is Maya, Gantry is Samarth, Pier is Dhruv and Puff is Gappu.
 
 ## 27 December 2026
 
@@ -245,6 +261,25 @@ Checks on the finished version, 15:54 to 16:39:
 - The demo video was made again, because the page had changed.
 - Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
 
+## The documents and the landing page, 28 December 2026, from 16:56
+
+Aayush asked for the README and the documents to be brought up to a modern standard. At 17:03 he sent five pictures, a logo and four screens of a landing page, and asked for them to be built.
+
+**Documents.** The README now has a moving preview, a diagram of one job, pictures and shorter sections. The details moved to [ARCHITECTURE.md](ARCHITECTURE.md). The guide for the live call shows each change as a diff. The video was packed again at the same size, because GitHub does not show files over 10 MB: 9.2 MB instead of 11.
+
+**Landing page.** It opens first, and **Open workspace** leads into the app. Links to the app's own pages work as before.
+
+- The logo was traced from the picture into vector shapes. The people were cut out of the four screens. Lettering and speech bubbles in the pictures were replaced by real text, and buttons, steps and slider are real, too.
+- In the design, the three steps show only Sakshi. Disha and Daksh were put into the same scene for the first two.
+- No amount shows until Sakshi has checked, as in the app.
+- Every number comes from the sample records by the engine's own rules, in the browser. A test compares the decision with a real check, and the rankings with a real Bad work, at every penalty from 0 to 40.
+- It starts nothing. The page of the app loads only when somebody opens it.
+
+What went wrong on the way:
+
+- **Mistake: the guide was wrong about one test.** It said that a typed number fails one test. Since the afternoon it fails two. Found by trying every diff in the guide exactly as printed.
+- **Mistake: the menu could name the wrong screen.** When two screens met in the middle of the window, and the later one left again, it stayed marked. Found by the new check in a full run.
+
 ## Ready for Render, 28 December 2026, from 17:16
 
 Aayush asked for a version that can be put online with Render. Until then the server answered only the computer it runs on, so online every request for data would have been refused. And with one shared desk, one visitor's Reset would have cleared another one's run. This is what two audits had listed as "not done". It still has no user accounts.
@@ -276,5 +311,5 @@ Checks:
 
 ## People and AI
 
-- **Aayush** supplied the brief and plan (made with AI help), asked for the repository, created it on GitHub, brought in all three audits, sent the priorities for the page redesign, set the direction for the team: names, looks, personalities, sample lines and tagline, and sent the plan for the new dialogue, reactions, reading times and 3D quality. Anything he reviewed or changed outside this session is not recorded here.
+- **Aayush** supplied the brief and plan (made with AI help), asked for the repository, created it on GitHub, brought in all three audits, sent the priorities for the page redesign, set the direction for the team: names, looks, personalities, sample lines and tagline, sent the plan for the new dialogue, reactions, reading times and 3D quality, and supplied the logo and the design of the landing page. Anything he reviewed or changed outside this session is not recorded here.
 - **Claude** wrote the code, tests, characters, documents and recordings, and chose which audit suggestions to change or decline.

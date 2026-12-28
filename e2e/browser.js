@@ -48,9 +48,10 @@ after(async () => {
 
 /**
  * A separate visitor each time, so tabs share only what the server shares. `team` is
- * how the characters are shown: 'still' poses, 'moving', or 'none' without WebGL.
+ * how the characters are shown: 'still' poses, 'moving', or 'none' without WebGL. It opens
+ * the workspace, unless another place is named.
  */
-async function open(t, { width = 1440, height = 900, url = base, hash = '', clock = false, without = null, slow = null, team = 'none', before = null } = {}) {
+async function open(t, { width = 1440, height = 900, url = base, hash = '#workspace', clock = false, without = null, slow = null, team = 'none', before = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: team === 'still' ? 'reduce' : 'no-preference' });
   t.after(() => context.close());
   const page = await context.newPage();
@@ -65,7 +66,7 @@ async function open(t, { width = 1440, height = 900, url = base, hash = '', cloc
   if (without) await page.route(without, (route) => route.abort());
   if (slow) await page.route(slow[0], async (route) => { await slow[1]; await route.continue(); });
   await page.goto(url + hash);
-  await page.locator(hash ? 'main > section:visible' : '.stage-title h2').waitFor();
+  await page.locator(hash === '#workspace' ? '.stage-title h2' : 'main > section:visible').first().waitFor();
   return page;
 }
 const fresh = (t, options, tempo = FAST) => {
@@ -253,6 +254,103 @@ test('no line ever covers a face, on a tablet or a laptop', async (t) => {
       assert.ok(seen.size > 10, `${seen.size} lines`);
     }
     await page.context().close();
+  }
+});
+
+test('the landing page opens first, shows the sample decision, and leads into the workspace', async (t) => {
+  const page = await fresh(t, { hash: '' });
+  assert.equal(await page.getByRole('heading', { level: 1 }).innerText(), 'Three agents.\nOne verified\ndecision.');
+  assert.match(await page.locator('#home .ticket').innerText(), /Invoice #104\s+Sample decision\s+Billed\s+₹8,000\s+Eligible\s+₹5,600\s+On hold\s+₹2,400/);
+  assert.equal(await page.locator('.stage').count(), 0);
+  await page.locator('#home').getByRole('button', { name: 'See the evidence' }).click();
+  await page.locator('#home .ticket').getByText('8 units arrived').waitFor();
+
+  await link(page, 'Try the demo').click();
+  await saying(page, 'Ask Disha');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'workspace', 'the keyboard comes along');
+  await run(page);
+  assert.match(await result(page), /₹5,600/);
+  await page.getByRole('link', { name: 'Triveni, about this project' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Three agents.' }).waitFor();
+  await page.goBack();
+  await saying(page, 'Everyone was honest this time.');
+  assert.deepEqual(page.problems, []);
+});
+
+test('the three steps can be played or taken one by one, and no amount shows before Sakshi has checked', async (t) => {
+  const page = await fresh(t, { hash: '', clock: true });
+  const screen = page.locator('#how-it-works');
+  const now = () => screen.locator('[aria-current=step] strong').innerText();
+  assert.equal(await now(), 'Sakshi checks the records');
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await link(page, 'Watch how it works').click();
+  for (const [title, status, words] of [['Disha reads the bill', 'Being checked', '10 were ordered'], ['Daksh counts the delivery', 'Being checked', 'only 8 came'], ['Sakshi checks the records', 'Verified', '7 are usable']]) {
+    assert.equal(await now(), title);
+    assert.match(await screen.locator('.says').innerText(), new RegExp(words));
+    const ticket = await screen.locator('.ticket').innerText();
+    assert.match(ticket, new RegExp(status));
+    assert.equal(/5,600|2,400/.test(ticket), status === 'Verified', title);
+    await page.clock.runFor(2900);
+  }
+  await page.clock.runFor(9000);
+  assert.equal(await now(), 'Sakshi checks the records', 'it stops at the end');
+  await screen.getByRole('button', { name: 'Step back' }).click();
+  assert.equal(await now(), 'Daksh counts the delivery');
+  await page.clock.runFor(9000);
+  assert.equal(await now(), 'Daksh counts the delivery', 'by hand, nothing moves on by itself');
+  await screen.getByRole('button', { name: /^Disha reads/ }).click();
+  assert.ok(await screen.getByRole('button', { name: 'Step back' }).isDisabled());
+});
+
+test('the team shows three agents or all nine, and each card leads to that agent or its test', async (t) => {
+  const page = await fresh(t, { hash: '#team' });
+  const cards = page.locator('#team .cards li');
+  assert.equal(await cards.count(), 3);
+  await page.getByRole('radio', { name: 'All agents' }).check({ force: true });
+  assert.equal(await cards.count(), 9);
+  await page.getByRole('link', { name: 'Open Samarth in the workspace' }).click();
+  await page.getByRole('dialog').getByRole('heading', { name: 'Samarth' }).waitFor();
+  await page.goBack();
+  await page.getByRole('radio', { name: 'All agents' }).check({ force: true });
+  await page.getByRole('link', { name: 'Try the test with Maya' }).click();
+  await button(page, scenario.impersonation).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'scenarios');
+  assert.equal(await page.getByRole('dialog').count(), 0);
+});
+
+test('the penalty slider on the landing page follows the same rule as the network', async (t) => {
+  const page = await fresh(t, { hash: '#trust-replay' });
+  const screen = page.locator('#trust-replay');
+  const after = () => screen.locator('.side').last().innerText().then((text) => text.replace(/\s+/g, ' '));
+  assert.equal(await after(), 'After the check Daksh leads Daksh 70 Dhruv 65 Tej 60');
+  const slider = screen.getByRole('slider', { name: 'What if the penalty changed?' });
+  await slider.fill('10');
+  assert.equal(await after(), 'After the check Tej leads Tej 70 Daksh 70 Dhruv 65');
+  await saying(page, 'Tej still wins');
+  await slider.press('ArrowRight');
+  assert.equal(await after(), 'After the check Daksh leads Daksh 70 Tej 69 Dhruv 65');
+  await saying(page, 'The lead changes at 11 points.');
+  await button(page, 'Replay decision').click();
+  assert.match(await after(), /^Checking… Tej leads/);
+  await saying(page, 'After the check');
+  assert.deepEqual(desk.network.events, [], 'nothing was started');
+});
+
+test('the landing page fits every width, and the menu follows the page', async (t) => {
+  const page = await fresh(t, { hash: '' });
+  await page.getByRole('radio', { name: 'All agents' }).check({ force: true });
+  for (const width of [320, 390, 620, 768, 1000, 1024, 1280, 1366, 1536, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await noSideways(page), `${width}px`);
+  }
+  for (const [id, label] of [['team', 'Meet the team'], ['trust-replay', 'Trust replay'], ['how-it-works', 'How it works']]) {
+    await page.evaluate((target) => document.getElementById(target).scrollIntoView({ behavior: 'instant' }), id);
+    await page.locator('.landing nav [aria-current]', { hasText: label }).waitFor();
+  }
+  // back and forth over the line between two screens, a few pixels at a time
+  for (const [below, label] of [[10, 'How it works'], [-10, 'Meet the team'], [10, 'How it works'], [-10, 'Meet the team']]) {
+    await page.evaluate((by) => scrollTo({ top: document.getElementById('team').offsetTop - innerHeight / 2 - by, behavior: 'instant' }), below);
+    await page.locator('.landing nav [aria-current]', { hasText: label }).waitFor();
   }
 });
 

@@ -4,7 +4,7 @@ import { portrait } from './team/Stage.jsx';
 /** `onNear` hears who may be needed in a moment, so that character can load early. */
 export function Scenarios({ desk: { busy, exercises, attempts }, starting, onTest, onNear }) {
   return (
-    <section className="scenarios" aria-labelledby="scenarios-title">
+    <section id="scenarios" className="scenarios" tabIndex={-1} aria-labelledby="scenarios-title">
       <div>
         <h2 id="scenarios-title">Test scenarios</h2>
         <p>Send in a bad agent and watch the network handle it.</p>
