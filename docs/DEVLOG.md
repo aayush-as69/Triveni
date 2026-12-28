@@ -45,7 +45,7 @@ Every mistake is marked **Mistake** where it happened. [Design choices](#design-
 
 ## The audit, 27 December 2026, from 21:18
 
-Aayush supplied a separate audit of the pushed version (commit `b5f9d07`). It lists 20 findings and does not name its author. Claude reproduced the engine and server findings by running them before changing anything. All of those were real, and one was worse than described: the request `GET //` ended the server process.
+Aayush wrote an audit of the pushed version (commit `b5f9d07`). It lists 20 findings. Claude reproduced the engine and server findings by running them before changing anything. All of those were real, and one was worse than described: the request `GET //` ended the server process.
 
 | Finding | What was wrong | Outcome |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ Checks after the fixes, about 22:00:
 
 ## The interface audit, 27 December 2026, from 23:13
 
-Aayush supplied a second audit, of the page this time, then a scorecard with priorities: make the network the centrepiece, show the attacks at once, put Trust Replay side by side, fold secondary information, and bring editing, running and results within reach on a phone. The visual identity stays. Neither says who wrote it. Claude measured each claim on the pushed version first. All of them held.
+Aayush wrote a second audit, of the page this time, then a scorecard with priorities: make the network the centrepiece, show the attacks at once, put Trust Replay side by side, fold secondary information, and bring editing, running and results within reach on a phone. The visual identity stays. Claude measured each claim on the pushed version first. All of them held.
 
 | Finding | Measured before | After |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ What else came up:
 - **Mistake: Stop came first in the agent profile.** Opening a profile during a run put focus on Stop, so pressing Enter twice would have ended the job. Close comes first now.
 - **Mistake: a warning only in development.** The `npm run dev` check added earlier the same evening caught it.
 - **Mistake: arrows drawn over agents.** While recording the video, the verdict arrow from Proof to Scout ran across Dock, and a score change sat under another arrow. Arrows now go around the middle agent or through the gap between rows.
-- **Mistake: fragile browser checks.** The auditor saw some fail. Slowing the page and the computer reproduced two failures: one check waited for a "Running…" label that had already gone, and one measured Stop just after it disappeared. They now wait for the actual state.
+- **Mistake: fragile browser checks.** Aayush saw some fail during his audit. Slowing the page and the computer reproduced two failures: one check waited for a "Running…" label that had already gone, and one measured Stop just after it disappeared. They now wait for the actual state.
 
 Checks after the redesign, 28 December 2026, about 00:15:
 
@@ -171,7 +171,7 @@ Checks on the finished page, 05:30 to 06:00:
 
 ## The third audit, 28 December 2026, from 07:13
 
-Aayush supplied a third audit, of the team version that had gone to `main` at 06:01 (commit `171883b`). It lists 13 findings, and one more that applies only to hosting. It does not say who wrote it. Claude first reproduced the faults it describes on that version, all but a browser check that timed out for the auditor. They were real.
+Aayush wrote a third audit, of the team version that had gone to `main` at 06:01 (commit `171883b`). It lists 13 findings, and one more that applies only to hosting. Claude first reproduced the faults it describes on that version, all but a browser check that timed out for the auditor. They were real.
 
 | Finding | What was wrong | Outcome |
 | --- | --- | --- |
@@ -320,5 +320,5 @@ Checks:
 
 ## People and AI
 
-- **Aayush** supplied the brief and plan, asked for the repository, created it on GitHub, brought in all three audits, sent the priorities for the page redesign, set the direction for the team: names, looks, personalities, sample lines and tagline, sent the plan for the new dialogue, reactions, reading times and 3D quality, and supplied the logo and the design of the landing page. Anything he reviewed or changed outside this session is not recorded here.
+- **Aayush** supplied the brief and plan, asked for the repository, created it on GitHub, wrote all three audits, set the priorities for the page redesign, set the direction for the team: names, looks, personalities, sample lines and tagline, sent the plan for the new dialogue, reactions, reading times and 3D quality, and supplied the logo and the design of the landing page. Anything he reviewed or changed outside this session is not recorded here.
 - **Claude** wrote the code, tests, characters, documents and recordings, and chose which audit suggestions to change or decline.
