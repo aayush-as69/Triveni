@@ -1,6 +1,6 @@
 # Documents
 
-New here? Watch the [demo video](triveni-demo.mp4), then run it with the [quick start](../README.md#quick-start).
+New here? [Try it live](https://triveni-iuhu.onrender.com), watch the [demo video](triveni-demo.mp4), or run it with the [quick start](../README.md#quick-start).
 
 | Document | Read it for |
 | --- | --- |

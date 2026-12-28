@@ -8,6 +8,10 @@
 **तीन साथी, एक भरोसेमंद फ़ैसला।**<br>
 Three agents. One verified decision.
 
+[![Try it live](https://img.shields.io/badge/Try_it_live-triveni--iuhu.onrender.com-034935?style=for-the-badge)](https://triveni-iuhu.onrender.com)
+
+<sub>The free server sleeps when nobody is there, so the first visit can take about a minute.</sub>
+
 [![checks](https://github.com/aayush-as69/Triveni/actions/workflows/checks.yml/badge.svg)](https://github.com/aayush-as69/Triveni/actions/workflows/checks.yml)
 ![Node 22.18 or later, or 24](https://img.shields.io/badge/Node-22.18%2B%20or%2024%2B-0b655b)
 ![React 19](https://img.shields.io/badge/React-19-0b655b)
@@ -16,7 +20,7 @@ Three agents. One verified decision.
 
 [Quick start](#quick-start) · [Attack results](#attack-results) · [How it works](#how-it-works) · [Trust Replay](#trust-replay) · [Put it online](#put-it-online-with-render) · [Limits](#limits) · [All documents](docs/README.md)
 
-<img src="docs/images/landing.webp" alt="The landing page: Three agents. One verified decision. Disha, Daksh and Sakshi stand around an open box, above a ticket with the amounts billed, eligible and on hold.">
+<a href="https://triveni-iuhu.onrender.com"><img src="docs/images/landing.webp" alt="The landing page: Three agents. One verified decision. Disha, Daksh and Sakshi stand around an open box, above a ticket with the amounts billed, eligible and on hold."></a>
 
 </div>
 

@@ -303,7 +303,8 @@ Checks:
 - A clean copy was built and started with the commands from `render.yaml` on Node 24.24.0, and opened in Chrome over https as two visitors at once. One stopped and reset, and the other's run went on. A second tab and a link from another site led to the same desk.
 - 160 of 160 tests, 8 of them new, and 37 of 37 browser checks pass.
 - Testing the tests: 23 of the new rules were broken one at a time, and all 23 were caught.
-- Not tested: Render itself. Nothing has been put online from here.
+- Not tested before the push: Render itself.
+- **17:44** Aayush put it online at <https://triveni-iuhu.onrender.com>. Opened from here in Chrome as two visitors: the landing page came first, the 3D team loaded, and a check ended at ₹5,600 and ₹2,400 while the other visitor pressed Reset. No errors.
 
 ## Design choices
 
