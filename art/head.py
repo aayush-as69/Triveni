@@ -1,7 +1,6 @@
 """Faces and hair. Eyes, lids, brows and the mouth stay separate, so the page can move them."""
 import numpy as np
-from body import bind_trunk
-from shapes import (Part, blend, blob, capsule, carve, clip_to, curve, drop_onto, ease, ellipsoid, normal_of, profile, rgb, tube, unit, vec)
+from shapes import Part, blend, blob, carve, clip_to, curve, drop_onto, ease, ellipsoid, profile, rgb, tube, unit, vec
 
 C = vec(0, 1.188, 0)  # middle of the head
 SKULL_AT, SKULL = C + vec(0, 0.020, -0.010), vec(0.245, 0.250, 0.240)

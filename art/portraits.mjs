@@ -1,6 +1,7 @@
 // Takes the still pictures of the team from the same 3D models the page uses:
 // a head for buttons and lists, and a full figure for browsers without WebGL.
 //   node art/portraits.mjs
+// Needs Chrome, like the browser checks.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -10,11 +11,11 @@ const ROOT = fileURLToPath(new URL('../web/', import.meta.url));
 const OUT = fileURLToPath(new URL('../web/team/portraits/', import.meta.url));
 const POSES = { disha: 'idle', daksh: 'cheer', sakshi: 'idle', tej: 'boast', dhwani: 'talk', maya: 'doubt', samarth: 'boast', dhruv: 'idle', gappu: 'boast' };
 
-const vite = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5391 } });
+const vite = await createServer({ root: ROOT, logLevel: 'error' });
 await vite.listen();
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage();
-await page.goto('http://localhost:5391/');
+await page.goto(vite.resolvedUrls.local[0]); // whichever port was free
 await mkdir(OUT, { recursive: true });
 
 const pictures = await page.evaluate(async (poses) => {

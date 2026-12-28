@@ -6,7 +6,7 @@ Positions are in the character's own space: x to its left, y up, z to its front.
 from dataclasses import dataclass, field, replace
 
 import numpy as np
-from body import ANKLE, ARM, ELBOW, FORE, FRONT, HIP, JOINTS, KNEE, PALM, SHOULDER, UPPER
+from body import ANKLE, ARM, FORE, FRONT, HIP, JOINTS, KNEE, PALM, SHOULDER, UPPER
 from shapes import ease, unit, vec
 
 FPS = 24

@@ -1,8 +1,8 @@
 """Who is who: colours, clothes, hair and accessories for each character."""
 import numpy as np
-from body import TRUNK, Top, ankles, both, bind_trunk, hands, neck, ring, ribs, shoes, string, trousers
+from body import TRUNK, Top, ankles, both, bind_trunk, hands, neck, ring, shoes, string, trousers
 from head import C, SKULL_AT, Head, ball, direction
-from shapes import blob, capsule, blend, curve, ease, ellipsoid, profile, tube, vec
+from shapes import curve, ease, profile, tube, vec
 
 BLACK, BROWN = '#2a1d1a', '#3b2620'
 CREAM = '#f0e7d8'
@@ -89,7 +89,6 @@ def sakshi():
         edge = top.at(90 - s * opening(y), y, 0.004)
         parts.append(bind_trunk(tube(edge, np.full((18, 2), (0.016, 0.0105)), 12, away_from=vec(0, 0.7, 0), color='#a58ac9', material='rib')))
         parts.append(top.patch((90 - s * 50, 90 - s * 82), (0.520, 0.600), 0.012, material='knit', n=(9, 7)))
-    hem_angles = [a for a in range(40, 501, 8)]
     parts.append(ring(top, 0.898, 0.014, 0.016, grow=0.008, tilt=0.006, back=0.012, color='#a58ac9'))
     for h in (0.60, 0.68, 0.76):
         parts.append(top.button(90 - opening(h) + 1, h, 0.018, 0.0095, '#c58a4a'))

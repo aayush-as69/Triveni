@@ -4,7 +4,7 @@ All characters use the same joints, so one set of movements fits everybody. In t
 rest pose every joint is unrotated and the arms hang 40 degrees away from the body.
 """
 import numpy as np
-from shapes import Part, blend, blob, box, capsule, carve, clip_to, curve, ease, ellipsoid, profile, tube, unit, vec
+from shapes import Part, blend, blob, capsule, clip_to, curve, ease, ellipsoid, profile, tube, unit, vec
 
 ARM = unit(vec(np.sin(np.radians(40)), -np.cos(np.radians(40)), 0))  # left arm at rest
 FRONT = vec(0, 0, 1)

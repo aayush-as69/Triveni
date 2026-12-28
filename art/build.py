@@ -1,7 +1,8 @@
 """Builds the characters with Blender: python art/build.py [names]
 
-Needs `pip install bpy scikit-image scipy`, and Node for the last step, which packs
-the files. The page never runs this; it only loads the finished .glb files.
+Needs Python 3.13 with the packages in art/requirements.txt, and Node with internet
+access for the last step, which packs the files with @gltf-transform/cli. The page
+never runs this; it only loads the finished .glb files.
 """
 import os
 import subprocess
@@ -39,7 +40,6 @@ def material(name):
     if found:
         return found
     m = bpy.data.materials.new(name)
-    m.use_nodes = True
     shader = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
     shader.inputs['Roughness'].default_value = ROUGH.get(name, 0.85)
     shader.inputs['Metallic'].default_value = 0.8 if name == 'metal' else 0.0
@@ -161,7 +161,6 @@ def shade_corners(objects, rays=40, reach=0.16, strength=0.62):
         faces += [[i + start for i in p.vertices] for p in obj.data.polygons if p.material_index not in glass]
         start += len(obj.data.vertices)
     tree = BVHTree.FromPolygons(points, faces)
-    rnd = np.random.default_rng(1)
     k = np.arange(rays) + 0.5
     up, around = 1 - k / rays, np.pi * (1 + 5 ** 0.5) * k
     dome = np.column_stack([np.sqrt(1 - up ** 2) * np.cos(around), np.sqrt(1 - up ** 2) * np.sin(around), up])
@@ -256,7 +255,7 @@ def build_props():
 
 def build(name, corners=True, triangles=26000):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    head, parts, face = CAST[name]()
+    _, parts, face = CAST[name]()
     rig = make_rig()
     body = mesh_object('body', parts)
     skin_to(rig, body, parts)

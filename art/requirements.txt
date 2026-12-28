@@ -1,0 +1,7 @@
+# Only for remaking the characters. Running Triveni needs none of this.
+# Tested with Python 3.13. bpy is Blender as a Python package, about 430 MB to download.
+bpy==5.3.1
+numpy==2.5.5
+scikit-image==0.26.0
+scipy==1.18.1
+pillow==13.0.0

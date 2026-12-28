@@ -1,6 +1,6 @@
 """Things the team handles. Each hangs from a hand, or stands in front of the worker."""
 import numpy as np
-from shapes import Part, blob, box, curve, ellipsoid, tube, vec
+from shapes import Part, tube, vec
 
 CARD, CREAM, TEAL, INK = '#c99a62', '#f6efe2', '#1f7d71', '#22303f'
 
@@ -100,11 +100,9 @@ def crate():
     for z in (-d, d):
         parts.append(block(at + vec(0, mid, z), (w, half, 0.005), CARD, 0.002, 'paper'))
     parts.append(block(at + vec(0, low + 0.005, 0), (w, 0.005, d), '#a97c48', 0.002, 'paper'))
-    flap = lambda a, b, thick: tube(np.array([a, (np.array(a) + b) / 2, b]), np.full((3, 2), thick), 4, front=(0, 1, 0), color='#d5a970', material='paper')
     for s in (1, -1):  # flaps folded outwards
-        for t in (0,):
-            parts.append(_flap(at + vec(s * w, high, 0), vec(s * 0.085, 0.030, 0), vec(0, 0, d)))
-            parts.append(_flap(at + vec(0, high, s * d), vec(0, 0.020 if s > 0 else 0.055, s * 0.075), vec(w, 0, 0)))
+        parts.append(_flap(at + vec(s * w, high, 0), vec(s * 0.085, 0.030, 0), vec(0, 0, d)))
+        parts.append(_flap(at + vec(0, high, s * d), vec(0, 0.020 if s > 0 else 0.055, s * 0.075), vec(w, 0, 0)))
     label = at + vec(0.080, mid + 0.006, d + 0.0055)
     parts += [block(label, (0.048, 0.034, 0.0008), CREAM, 0.0005, 'paper'), block(label + vec(-0.012, 0.016, 0.001), (0.030, 0.0035, 0.0006), '#b9ac97', 0.0003, 'paper')]
     parts += [block(label + vec(-0.034 + 0.0085 * k, -0.010, 0.001), (0.0018 + 0.0012 * (k % 3 == 0), 0.013, 0.0006), INK, 0.0003, 'paper') for k in range(9)]
