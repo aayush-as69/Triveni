@@ -1,6 +1,6 @@
 # Development log
 
-Times are IST. This records what actually happened. Claude wrote this build from Aayush's brief; that brief and its plan were also developed with AI help. Entries are Claude's unless marked otherwise.
+Times are IST. This records what actually happened. Claude wrote this build from Aayush's brief. Entries are Claude's unless marked otherwise.
 
 ## At a glance
 
@@ -320,5 +320,5 @@ Checks:
 
 ## People and AI
 
-- **Aayush** supplied the brief and plan (made with AI help), asked for the repository, created it on GitHub, brought in all three audits, sent the priorities for the page redesign, set the direction for the team: names, looks, personalities, sample lines and tagline, sent the plan for the new dialogue, reactions, reading times and 3D quality, and supplied the logo and the design of the landing page. Anything he reviewed or changed outside this session is not recorded here.
+- **Aayush** supplied the brief and plan, asked for the repository, created it on GitHub, brought in all three audits, sent the priorities for the page redesign, set the direction for the team: names, looks, personalities, sample lines and tagline, sent the plan for the new dialogue, reactions, reading times and 3D quality, and supplied the logo and the design of the landing page. Anything he reviewed or changed outside this session is not recorded here.
 - **Claude** wrote the code, tests, characters, documents and recordings, and chose which audit suggestions to change or decline.
