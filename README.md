@@ -90,7 +90,7 @@ The page only displays engine state. What happens on stage is a plain function o
 | `team/Stage.jsx`, `team/places.js` | Loads the 3D part. Names, scores and speech are ordinary text on top of it. The 3D team and the still pictures share one layout |
 | `network.js`, `draft.js` | Who was chosen or passed over and why; whether the typed case still matches the checked one |
 
-Without WebGL 2, still pictures take the same places. On a slow computer the team keeps its poses but stops moving, and it does the same for anyone whose system asks for less motion.
+Without WebGL 2, still pictures take the same places. On a slow computer the picture gets simpler first, and the team stops moving only as a last resort. It also keeps still for anyone whose system asks for less motion.
 
 The characters were modelled and rigged in Blender by the Python scripts in `art/`, and saved as GLB files in `web/team/models`. Running Triveni needs neither Python nor Blender. To remake them: `python art/build.py`.
 
