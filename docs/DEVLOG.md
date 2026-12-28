@@ -280,6 +280,14 @@ What went wrong on the way:
 - **Mistake: the guide was wrong about one test.** It said that a typed number fails one test. Since the afternoon it fails two. Found by trying every diff in the guide exactly as printed.
 - **Mistake: the menu could name the wrong screen.** When two screens met in the middle of the window, and the later one left again, it stayed marked. Found by the new check in a full run.
 
+Checks, together with the version for Render, 17:32 to 17:41:
+
+- From a fresh copy on Node 24.24.0 and again on 22.18.0: strict install, lint, 162 of 162 tests, all four scenario commands, build, and 42 of 42 browser checks in Chrome.
+- An accessibility scan (axe) found no problems on the landing page in 12 states: three moments at 1536, 1366, 768 and 390 px.
+- Testing the tests: ten things on the landing page were broken one at a time, and nine were caught at first. The check of the menu was made steadier, and now all ten are.
+- The demo video is the one from the afternoon, so it shows the old logo and starts in the workspace.
+- Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
+
 ## Ready for Render, 28 December 2026, from 17:16
 
 Aayush asked for a version that can be put online with Render. Until then the server answered only the computer it runs on, so online every request for data would have been refused. And with one shared desk, one visitor's Reset would have cleared another one's run. This is what two audits had listed as "not done". It still has no user accounts.
