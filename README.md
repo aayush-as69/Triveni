@@ -218,7 +218,7 @@ docs/     Documents, pictures and the demo video
 | | |
 | --- | --- |
 | [One-page submission](docs/submission.pdf) | Design, attack results, what was left out, AI log |
-| [Demo video](docs/triveni-demo.mp4) | 2 min 51 s, with captions |
+| [Demo video](docs/triveni-demo.mp4) | 2 min 53 s, with captions |
 | [Architecture](docs/ARCHITECTURE.md) | How it is built, and why |
 | [Development log](docs/DEVLOG.md) | What happened, including every mistake |
 | [Demo script](docs/DEMO_SCRIPT.md) and [live-call guide](docs/REHEARSAL.md) | For showing it and changing it live |

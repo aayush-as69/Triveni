@@ -29,4 +29,4 @@ Eleven shots for showing Triveni yourself, in the same order as the [demo video]
 
 ## How the video was made
 
-It is a silent, captioned recording of the running app, and the engine really ran every step. It was drawn frame by frame, so that it plays smoothly although the computer had no graphics card. Parts marked "4× speed" are shortened. The captions and the round pointer were added for the recording. It was made before the landing page and the new logo, so it starts in the workspace and shows the old logo.
+It is a silent, captioned recording of the running app, and the engine really ran every step. It was drawn frame by frame, so that it plays smoothly although the computer had no graphics card. Parts marked "4× speed" are shortened. The captions and the round pointer were added for the recording.

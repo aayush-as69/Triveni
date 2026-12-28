@@ -265,7 +265,7 @@ Checks on the finished version, 15:54 to 16:39:
 
 Aayush asked for the README and the documents to be brought up to a modern standard. At 17:03 he sent five pictures, a logo and four screens of a landing page, and asked for them to be built.
 
-**Documents.** The README now has a moving preview, a diagram of one job, pictures and shorter sections. The details moved to [ARCHITECTURE.md](ARCHITECTURE.md). The guide for the live call shows each change as a diff. The video was packed again at the same size, because GitHub does not show files over 10 MB: 9.2 MB instead of 11.
+**Documents.** The README now has a moving preview, a diagram of one job, pictures and shorter sections. The details moved to [ARCHITECTURE.md](ARCHITECTURE.md). The guide for the live call shows each change as a diff. The video was packed again at the same size, because GitHub does not show files over 10 MB: 9.2 MB instead of 11. GitHub still offers it as a download only.
 
 **Landing page.** It opens first, and **Open workspace** leads into the app. Links to the app's own pages work as before.
 
@@ -285,7 +285,7 @@ Checks, together with the version for Render, 17:32 to 17:41:
 - From a fresh copy on Node 24.24.0 and again on 22.18.0: strict install, lint, 162 of 162 tests, all four scenario commands, build, and 42 of 42 browser checks in Chrome.
 - An accessibility scan (axe) found no problems on the landing page in 12 states: three moments at 1536, 1366, 768 and 390 px.
 - Testing the tests: ten things on the landing page were broken one at a time, and nine were caught at first. The check of the menu was made steadier, and now all ten are.
-- The demo video is the one from the afternoon, so it shows the old logo and starts in the workspace.
+- The demo video was made again from 17:46 to 18:12. It now starts on the landing page and shows the new logo.
 - Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
 
 ## Ready for Render, 28 December 2026, from 17:16
