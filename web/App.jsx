@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { buildCase } from '../engine/case.js';
 import { useDesk } from './useDesk.js';
 import { firstDraft, matchesJob, toForm, toInputs } from './draft.js';
-import { describeScene } from './team/scene.js';
+import { usePlayback } from './usePlayback.js';
 import { Stage } from './team/Stage.jsx';
+import { Conversation } from './Conversation.jsx';
+import { LANGUAGES, QUALITIES, Settings, useRemembered } from './Settings.jsx';
 import { RunPanel } from './RunPanel.jsx';
 import { StatusBar } from './StatusBar.jsx';
 import { RecordsDrawer } from './Records.jsx';
-import { Others, Result, StageTitle } from './Result.jsx';
+import { Announcement, Others, Result, StageTitle } from './Result.jsx';
 import { Scenarios } from './Scenarios.jsx';
 import { TrustReplay } from './TrustReplay.jsx';
 import { TestReports } from './TestReports.jsx';
@@ -62,25 +64,53 @@ function Desk({ desk, error, act, dismiss }) {
   const { tab, report } = useTab();
   const [draft, setDraft] = useState(() => firstDraft(desk));
   const [stepMode, setStepMode] = useState(false);
+  const [starting, setStarting] = useState(null); // what was just pressed, until the server has answered
   const [profileId, setProfileId] = useState(null);
+  const [talkOpen, setTalkOpen] = useState(false);
+  const [soon, setSoon] = useState(null); // a character a person is about to call
+  const [language, setLanguage] = useRemembered('language', LANGUAGES);
+  const [quality, setQuality] = useRemembered('quality', QUALITIES);
+  const [wantedSpeed, setWantedSpeed] = useState(null); // shown at once, until the server has confirmed it
+  const theatre = useRef(null);
+  const replayButton = useRef(null);
   const startedFrom = useRef(null); // the control that started the run, so focus can return to it
   const drawer = useRef(null);
   const inputs = toInputs(draft.form);
   const stale = Boolean(job) && !busy && !exercise && !matchesJob(draft, job); // a test has its own records
   const profiled = desk.agents.some((a) => a.id === profileId);
   if (profileId && !profiled) setProfileId(null); // gone since, after a reset in another tab
-  const scene = describeScene(desk, buildCase(inputs));
+  const playback = usePlayback(desk, buildCase(inputs));
+  const { scene } = playback;
 
+  const showStage = () => {
+    if (tab !== 'workspace') location.hash = 'workspace';
+    bringIntoView(document.querySelector('.stage'));
+  };
   const run = async (action, body) => {
+    if (starting) return;
     startedFrom.current = document.activeElement;
     drawer.current.close();
     if (tab !== 'workspace') location.hash = 'workspace';
+    setStarting(body?.id ?? action);
     const started = await act(action, body);
+    setStarting(null);
     if (started) bringIntoView(document.querySelector('.stage'));
-    return started;
   };
   const start = () => run('job', { request: draft.request, inputs, stepMode });
   const test = (id) => run('exercise', { id });
+  const setSpeed = async (speed) => {
+    setWantedSpeed(speed);
+    await act('speed', { speed });
+    setWantedSpeed(null);
+  };
+  const replay = () => {
+    playback.start();
+    showStage();
+  };
+  const endReplay = () => {
+    playback.stop();
+    replayButton.current?.focus({ preventScroll: true }); // the button that was pressed goes away
+  };
   const reset = async () => {
     if (!await act('reset')) return;
     setDraft(sample);
@@ -103,16 +133,24 @@ function Desk({ desk, error, act, dismiss }) {
       </header>
 
       <main data-seen={`${networkId}:${desk.events.length}`}>{/* the state on screen, for the browser checks */}
-        <StatusBar desk={desk} title={scene.title} error={error} act={act} dismiss={dismiss} startedFrom={startedFrom} />
+        <StatusBar desk={desk} title={scene.title} error={error} act={act} dismiss={dismiss} startedFrom={startedFrom} starting={starting} onEndReplay={playback.replaying ? endReplay : null} />
+        <Announcement desk={desk} title={playback.live.title} />
 
         <section id="workspace" hidden={tab !== 'workspace'} tabIndex={-1} aria-label="Workspace">
-          <RunPanel busy={busy} draft={draft} setDraft={setDraft} sample={defaults.inputs} stepMode={stepMode} setStepMode={setStepMode} onStart={start} onRecords={() => drawer.current.showModal()} />
-          <Stage scene={scene} onSelect={setProfileId}>
-            <StageTitle desk={desk} scene={scene} />
-          </Stage>
-          <Others scene={scene} desk={desk} onSelect={setProfileId} />
+          <RunPanel busy={busy} starting={starting} draft={draft} setDraft={setDraft} sample={defaults.inputs} stepMode={stepMode} setStepMode={setStepMode} onStart={start} onRecords={() => drawer.current.showModal()} />
+          <div className="show">
+            <Stage scene={scene} language={language} quality={quality} theatre={theatre} soon={soon} onSelect={setProfileId}>
+              <StageTitle desk={playback.desk} scene={scene} />
+            </Stage>
+            <Others scene={playback.live} desk={desk} onSelect={setProfileId} />
+            <div className="tools">
+              {(playback.canReplay || playback.replaying) && <button type="button" ref={replayButton} aria-pressed={playback.replaying} onClick={playback.replaying ? playback.stop : replay}>Replay</button>}
+              <button type="button" onClick={() => setTalkOpen(true)}>Conversation</button>
+              <Settings language={language} onLanguage={setLanguage} speed={wantedSpeed ?? desk.speed} onSpeed={setSpeed} quality={quality} onQuality={setQuality} theatre={theatre} />
+            </div>
+          </div>
           <Result desk={desk} stale={stale} onNext={() => run('next')} />
-          <Scenarios desk={desk} onTest={test} />
+          <Scenarios desk={desk} starting={starting} onTest={test} onNear={setSoon} />
         </section>
 
         <section id="replay" hidden={tab !== 'replay'} tabIndex={-1} aria-label="Trust replay">
@@ -129,6 +167,7 @@ function Desk({ desk, error, act, dismiss }) {
       </main>
 
       <RecordsDrawer drawer={drawer} form={draft.form} sample={defaults.inputs} setForm={(form) => setDraft({ ...draft, form })} busy={busy} act={act} />
+      {talkOpen && <Conversation desk={desk} upTo={scene.speech?.key} language={language} onReplay={replay} onClose={() => setTalkOpen(false)} act={act} />}
       {profiled && <Profile key={profileId} desk={desk} id={profileId} onClose={() => setProfileId(null)} act={act} />}
     </>
   );

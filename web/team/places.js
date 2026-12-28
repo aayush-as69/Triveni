@@ -12,8 +12,9 @@ export function viewFor(width, height) {
   const tall = 2.62;
   const across = tall * (width / height);
   const alone = across < 3.3; // too narrow for three people, so follow whoever is active
+  // On a phone the feet stay 84 pixels above the edge: room for a name below and for words above.
   const spread = alone ? 1.7 : between(1, (across - 1.2) / 2, height < 470 ? 2.2 : 1.95); // between neighbours
-  return { width, height, tall, alone, spread, middle: alone ? 0.80 : 0.74, tight: alone || spread * (height / tall) < 320 };
+  return { width, height, tall, alone, spread, middle: alone ? tall / 2 - (84 * tall) / height : 0.74, tight: alone || spread * (height / tall) < 320 };
 }
 
 /** Where a place in the scene is on the floor, and which way somebody there faces, in degrees. */
@@ -37,4 +38,9 @@ export function toScreen({ x, y, z }, { width, height, tall, middle }, eyeX = 0)
   const rise = ((y - EYE.height) * EYE.distance + ahead * drop) / reach;
   const scale = (height * EYE.distance) / tall / depth;
   return { x: width / 2 + (x - eyeX) * scale, y: height / 2 - rise * scale, scale };
+}
+
+/** Where the head and the feet of somebody standing at a spot are on the screen. */
+export function standing({ x, z }, view, eyeX) {
+  return { head: toScreen({ x, y: PERSON, z }, view, eyeX), feet: toScreen({ x, y: 0, z }, view, eyeX) };
 }

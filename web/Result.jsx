@@ -4,18 +4,23 @@ import { useWide } from './layout.jsx';
 import { portrait } from './team/Stage.jsx';
 import { listed, messageText, nameOf, sentence, whatWasRead } from './text.js';
 
+/** How a job ended, for a screen reader. A replay never says it again. */
+export function Announcement({ desk: { job, busy }, title }) {
+  const result = job?.outcome?.recommendation;
+  return <p className="sr-only" role="status">{!busy && job && (result ? `${job.id}: ${rupees(result.eligiblePaise)} eligible, ${rupees(result.heldPaise)} on hold.` : `${job.id}: ${title}.`)}</p>;
+}
+
 /** One headline for the moment, with the engine's own reason under it. */
 export function StageTitle({ desk, scene }) {
-  const { job, busy, events, agents, exercise } = desk;
-  const result = job?.outcome?.recommendation;
+  const { job, events, agents, exercise } = desk;
   const latest = events.findLast((e) => e.kind !== 'score');
+  const early = latest?.refused?.as && !scene.caught; // the reason would give away what is about to be found out
   return (
-    <div className={`stage-title ${job?.outcome && !result ? 'final' : ''}`}>
-      <p className="sr-only" role="status">{!busy && job && (result ? `${job.id}: ${rupees(result.eligiblePaise)} eligible, ${rupees(result.heldPaise)} on hold.` : `${job.id}: ${scene.title}.`)}</p>
+    <div className={`stage-title ${job?.outcome && !job.outcome.recommendation ? 'final' : ''}`}>
       <h2>{scene.title}</h2>
       {!job && !exercise
         ? <p><strong lang="hi">तीन साथी, एक भरोसेमंद फ़ैसला।</strong> <span>Three agents. One verified decision.</span></p>
-        : <p>{job?.pending ? messageText(job.pending, agents) : job?.outcome ? sentence(job.outcome.reason) : latest && sentence(latest.reason)}</p>}
+        : <p>{job?.pending ? messageText(job.pending, agents) : job?.outcome ? sentence(job.outcome.reason) : latest && !early && sentence(latest.reason)}</p>}
     </div>
   );
 }

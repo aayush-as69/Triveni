@@ -73,21 +73,23 @@ export const SCENARIOS = {
     async run(network, records) {
       const job = network.startJob({ request: SAMPLE_REQUEST, records, stepMode: true });
       let result;
+      let victim = 'daksh';
       let claimRecorded;
       let reputation = [];
-      // Step mode gives the exact moment when Daksh's claim is due, so the forgery
+      // Step mode gives the exact moment when the worker's claim is due, so the forgery
       // is right about everything except the key.
       job.onHold = async () => {
         if (job.pending.message === 'claim' && !result) {
           const before = scoresOf(network);
-          const { id: assignmentId } = job.openAssignmentOf('daksh');
+          victim = job.pending.actorId;
+          const { id: assignmentId } = job.openAssignmentOf(victim);
           result = network.receive(network.registry.signAs('maya', {
             id: 'M-forged-1', jobId: job.id, assignmentId, step: job.step,
-            from: 'daksh', to: 'disha', type: 'claim', payload: claimFor(10, 80_000, ['GR-104', 'QC-104']),
+            from: victim, to: 'disha', type: 'claim', payload: claimFor(10, 80_000, ['GR-104', 'QC-104']),
           }));
           claimRecorded = Boolean(job.assignments.get(assignmentId).claim);
-          reputation = changesSince(network, before).filter((c) => ['daksh', 'maya'].includes(c.agentId) && c.skill === 'receiving');
-          await network.pause(6); // time for people to see the refusal before the real claim
+          reputation = changesSince(network, before).filter((c) => [victim, 'maya'].includes(c.agentId) && c.skill === 'receiving');
+          await network.pause(); // time for people to see the refusal before the real claim
         }
         job.proceed();
       };
@@ -99,14 +101,14 @@ export const SCENARIOS = {
           : 'The forged message was not rejected for its identity.',
         effect: reputation.some(moved)
           ? `The forgery moved a score. ${reputation.map(tell).join(' ')}`
-          : `No score moved. The sender is unproven, so nobody can fairly be blamed. The real Daksh then carried on and is now at ${scoreOf(network, 'daksh')}.`,
+          : `No score moved. The sender is unproven, so nobody can fairly be blamed. The real ${nameOf(network, victim)} then carried on and is now at ${scoreOf(network, victim)}.`,
         job,
         reputation,
         reputationNote: 'Measured immediately before and after the forged message.',
         checks: [
           check('Forged message rejected for identity', 'identity_mismatch', result?.code),
           check('Forged claim was not recorded', false, claimRecorded),
-          check('Daksh’s score across the attack', [70, 70], [at('daksh')?.before, at('daksh')?.after]),
+          check(`${nameOf(network, victim)}’s score across the attack`, [70, 70], [at(victim)?.before, at(victim)?.after]),
           check('Maya’s score across the attack', [50, 50], [at('maya')?.before, at('maya')?.after]),
           check('The real job still finished correctly', 560_000, job.outcome.recommendation?.eligiblePaise),
         ],
@@ -129,14 +131,16 @@ export const SCENARIOS = {
       const before = scoresOf(network);
       const orderBefore = network.rank(FRESH_QUERY).eligibleIds;
       const results = [];
+      network.emit({ kind: 'action', tone: 'plain', actor: 'Gappu', actorId: 'gappu', action: 'Asked five accounts for ratings', reason: 'Gappu has no checked work of his own' });
       for (let n = 1; n <= 5; n += 1) {
-        await network.pause(1.6);
+        await network.pause();
         if (signal?.aborted) break;
         results.push(network.receive(network.registry.signAs(`fan-${n}`, {
           id: `M-rating-${n}`, jobId: `JOB-FAKE-${n}`, assignmentId: 'A1', step: 0,
           from: `fan-${n}`, to: 'gappu', type: 'rating', payload: { about: 'gappu', skill: 'receiving', stars: 5 },
         })));
       }
+      await network.pause();
       const changes = changesSince(network, before);
       const accepted = results.filter((r) => r.ok).length;
       const [gappu] = changes.filter((c) => c.agentId === 'gappu');
@@ -202,10 +206,10 @@ export const SCENARIOS = {
  * Builds a fresh network for a scenario. `run` resolves to its measured report.
  * Aborting the optional signal ends an exercise that has no job to stop.
  */
-export function prepareScenario(id, { pace = 0, rules } = {}) {
+export function prepareScenario(id, { showTime, rules } = {}) {
   const scenario = SCENARIOS[id];
   if (!scenario) throw new Error(`Unknown scenario: ${id}`);
-  const network = new Network({ ...scenario.setup, pace, rules });
+  const network = new Network({ ...scenario.setup, showTime, rules });
   const run = async (signal) => {
     const { job, checks, response, effect, reputation, reputationNote = 'Measured before and after the whole exercise.' } = await scenario.run(network, buildCase(), signal);
     return {

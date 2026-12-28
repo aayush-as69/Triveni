@@ -6,7 +6,7 @@ Triveni is a small network where AI agents find partners by checked work, prove 
 
 Built for Dumroo Hackathon 2026, Problem 2. Everything in it is fictional. It never pays, contacts or posts to anyone.
 
-![Sakshi raises her hand and interrupts: Tej claimed ten units, the records support seven](docs/stage.jpg)
+![Sakshi asks Tej how ten units can be fine when only eight came](docs/stage.jpg)
 
 ## Run it
 
@@ -30,7 +30,9 @@ npm run build && npm start    # production build on the same address
 npm run test:browser          # needs that build, and Chrome or Edge installed
 ```
 
-On the page, Disha asks whether to check the bill. **Start check** runs an honest job. **Test scenarios** sends in a bad agent. The team acts out what the engine does: who hires whom, who hands over the invoice, whose claim is refused and who takes over. They speak Hindi, with English underneath. **Trust replay** and **Evidence** have their own tabs.
+On the page, Disha asks whether to check the bill. **Start check** runs an honest job. **Test scenarios** sends in a bad agent. The team acts out what the engine does: who hires whom, who hands over the invoice, whose claim is refused and who takes over. **Trust replay** and **Evidence** have their own tabs.
+
+They talk like colleagues in a small office, each in a voice of their own. In the corner of the stage, **Conversation** lists everything that was said, **Replay** plays the last run again, and **Settings** has the language (Hindi, English or both), the speed (Slow, Normal, Fast) and the 3D quality (Auto, Low, Balanced, High).
 
 Write requests in English. The small classifier knows no other language, and asks again when it does not understand. After a test, **Run the next job** shows whom the network trusts now.
 
@@ -83,17 +85,30 @@ One loop in `engine/job.js` asks whichever agent holds the turn for one action, 
 | `replay.js` | Trust Replay |
 | `scenarios.js` | Attack fixtures. No other engine file mentions them, and a test enforces that. |
 
-The page only displays engine state. What happens on stage is a plain function of that state, so a reload or a second tab shows the same scene, and nobody can appear to do something the engine did not do.
+The page only displays engine state. What happens on stage is a plain function of that state, so a reload, a second tab or a replay shows the same scene, and nobody can appear to do something the engine did not do.
+
+The engine knows nothing about dialogue. Before each step it asks how long people need, and `server/desk.js` answers with the reading time of the lines that belong to the latest event. So the run waits for the reader, and Stop and approvals still act on the real job. Skip ahead drops the waiting, never a check.
 
 | Module in `web/` | Job |
 | --- | --- |
 | `team/scene.js` | Turns engine state into a scene: who is on stage, in what mood, who holds the invoice, who speaks |
-| `team/lines.js` | What they say. Numbers come only from the records or the claim, and a test checks that |
+| `team/lines.js` | Everybody's voice. Numbers come only from the records or the claim, and a test checks that |
+| `team/timing.js` | How long a line stays: 1.5 to 2 seconds for a quick reply, 2 to 3 for an ordinary line, 3 to 4 for a finding |
+| `team/rewind.js`, `usePlayback.js` | The desk as it was at an earlier event, worked out from the record. Replay and Conversation use it |
 | `team/theatre.js`, `team/actor.js` | Walking, handing over, looking and blinking, with Three.js and GSAP |
-| `team/Stage.jsx`, `team/places.js` | Loads the 3D part. Names, scores and speech are ordinary text on top of it. The 3D team and the still pictures share one layout |
+| `team/quality.js` | The three quality levels, and the rule by which Auto moves between them |
+| `team/Stage.jsx`, `team/places.js`, `team/labels.js` | Loads the 3D part. Names, scores and speech are ordinary text on top of it. The 3D team and the still pictures share one layout |
 | `network.js`, `draft.js` | Who was chosen or passed over and why; whether the typed case still matches the checked one |
 
-Without WebGL 2, still pictures take the same places. On a slow computer the picture gets simpler first, and the team stops moving only as a last resort. It also keeps still for anyone whose system asks for less motion.
+| 3D quality | Low | Balanced | High |
+| --- | --- | --- | --- |
+| Pictures a second | 24 | 30 | 60 |
+| Pixels per CSS pixel, at most | 1 | 1.25 | 2 |
+| Shadows | Under the feet only | 1024 × 512 | 2048 × 1024 |
+| Materials | Plain | Woven cloth | Woven cloth with soft light |
+| People in the background | Still pictures | Every second picture | Every picture |
+
+Auto starts at Balanced, or at Low on a computer that looks weak. It moves up only while nobody is talking, once most of the last 40 pictures were quick, and gives a level up after about a second of slow ones. While nobody moves or speaks, 20 pictures a second are enough. Settings shows the level and the measured rate. Disha, Daksh and Sakshi load first. Everybody else is a still picture until needed, and so is the whole team without WebGL 2. As a last resort the team stops moving, as it does for anyone whose system asks for less motion.
 
 The characters were modelled and rigged in Blender by the Python scripts in `art/`, and saved as GLB files in `web/team/models`. Running Triveni needs neither Python nor Blender. To remake them, with Python 3.13, Node and internet access:
 

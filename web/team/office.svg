@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-530 0 2400 508" fill="#f6ecdc" stroke="#ede1cb" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  <!-- skirting -->
+  <path d="M-900 338h3140" stroke-width="7"/>
+  <!-- window with a grill, and the sun outside -->
+  <rect x="432" y="92" width="196" height="158" rx="6" fill="#fdf8ee"/><circle cx="568" cy="138" r="21" stroke="none"/><path d="M481 92v158M530 92v158M579 92v158M432 145h196M432 197h196M418 254h224"/>
+  <!-- steel almirah with tied files on top -->
+  <rect x="34" y="122" width="142" height="216" rx="6"/><path d="M105 122v216M94 216v26M116 216v26M50 144h38M50 154h38M122 144h38M122 154h38"/><rect x="52" y="102" width="92" height="20" rx="3" fill="#fdf8ee"/><rect x="60" y="84" width="78" height="18" rx="3" fill="#fdf8ee"/><path d="M98 84v38"/>
+  <!-- clock -->
+  <circle cx="762" cy="122" r="31" fill="#fdf8ee"/><path d="M762 102v20l14 9"/>
+  <!-- calendar -->
+  <rect x="848" y="92" width="74" height="94" rx="4" fill="#fdf8ee"/><path d="M848 118h74M866 134h38M866 149h38M866 164h22M885 80v12"/>
+  <!-- shelf of ledgers -->
+  <path d="M978 188h206"/><path d="M990 188v-58h20v58M1010 188v-66h18v66M1028 188v-54h22v54M1056 188l14-56 19 5-12 51M1104 188v-62h22v62M1126 188v-50h18v50M1144 188v-58h20v58"/>
+  <!-- table with a glass of tea and papers -->
+  <path d="M986 284h226v13H986zM1002 297v41M1196 297v41" /><path d="M1034 284l-4-27h25l-4 27M1041 246q6-8 0-15" fill="#fdf8ee"/><rect x="1096" y="270" width="82" height="14" rx="2" fill="#fdf8ee"/><rect x="1104" y="257" width="70" height="13" rx="2" fill="#fdf8ee"/>
+  <!-- plant -->
+  <path d="M1262 338l-8-46h58l-8 46z"/><path d="M1283 292q-6-52-40-66 6 46 40 66q-8-66 4-98 18 42-4 98q8-44 42-58-6 40-42 58" fill="#eff0e0"/>
+</svg>

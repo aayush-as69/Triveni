@@ -17,6 +17,7 @@ const ACTIONS = {
   '/api/next': (desk) => desk.startNextJob(),
   '/api/stop': (desk) => desk.stop(),
   '/api/hurry': (desk) => desk.hurry(),
+  '/api/speed': (desk, body) => desk.setSpeed(body),
   '/api/proceed': (desk, body) => desk.proceed(body),
   '/api/exercise': (desk, body) => desk.startExercise(body),
   '/api/availability': (desk, body) => desk.setAvailable(body),

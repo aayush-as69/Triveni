@@ -12,7 +12,7 @@ const focusIsLost = () => {
   return !element || element === document.body || element.disabled === true;
 };
 
-export function StatusBar({ desk, title, error, act, dismiss, startedFrom }) {
+export function StatusBar({ desk, title, error, act, dismiss, startedFrom, starting, onEndReplay }) {
   const { job, busy, agents } = desk;
   const wide = useWide();
   const pending = job?.pending;
@@ -25,7 +25,7 @@ export function StatusBar({ desk, title, error, act, dismiss, startedFrom }) {
     else startedFrom.current.focus({ preventScroll: true });
   }, [busy, pending?.id, startedFrom]);
 
-  if (wide && !busy && !error) return null;
+  if (wide && !busy && !error && !onEndReplay) return null;
   return (
     <div className="bar" role="region" aria-label="Run status">
       {error && <p className="bar-error" role="alert">{error.message}</p>}
@@ -36,8 +36,10 @@ export function StatusBar({ desk, title, error, act, dismiss, startedFrom }) {
             : <><strong>Running.</strong> {title}</>}
         </p>
       )}
+      {onEndReplay && <p><strong>Replay.</strong> {title}</p>}
       {error && !busy && !error.offline && <button type="button" onClick={dismiss}>Dismiss</button>}
-      {!wide && !busy && <StartButton busy={busy} />}
+      {onEndReplay && <button type="button" onClick={onEndReplay}>End replay</button>}
+      {!wide && !busy && !onEndReplay && <StartButton busy={busy} starting={starting} />}
       {pending && <button type="button" className="primary" onClick={() => act('proceed', { pendingId: pending.id })}>{approval(pending, agents)}</button>}
       {busy && !pending && <button type="button" onClick={() => act('hurry')}>Skip ahead</button>}
       {busy && <StopButton act={act} />}

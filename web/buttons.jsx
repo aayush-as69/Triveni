@@ -1,7 +1,8 @@
 // The two buttons that appear in more than one place.
 import { useState } from 'react';
 
-export const StartButton = ({ busy }) => <button type="submit" form="run-form" className="primary" disabled={busy}>{busy ? 'Running…' : 'Start check'}</button>;
+/** Answers at once: it says that something is starting before the server has confirmed it. */
+export const StartButton = ({ busy, starting }) => <button type="submit" form="run-form" className="primary" disabled={busy}>{busy ? 'Running…' : starting ? 'Starting…' : 'Start check'}</button>;
 
 /** Sent ahead of everything else. Says so until the server has confirmed it. */
 export function StopButton({ act }) {

@@ -6,9 +6,12 @@ import { randomUUID } from 'node:crypto';
 import { buildCase, SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 import { Network } from '../engine/network.js';
 import { prepareScenario, SCENARIOS } from '../engine/scenarios.js';
+import { showTime } from '../web/team/scene.js';
+import { SPEEDS } from '../web/team/timing.js';
 
 const EXERCISES = Object.entries(SCENARIOS).filter(([id]) => id !== 'clean').map(([id, { title, actor, short, tried }]) => ({ id, title, actor, short, tried }));
 const HIREABLE = ['worker', 'reviewer'];
+const POLLING = 200; // how much later the page may hear of an event, in milliseconds
 
 /** An error the person may read, with the HTTP status that fits it. */
 export class RequestError extends Error {
@@ -19,15 +22,33 @@ export class RequestError extends Error {
 }
 
 export class Desk {
-  constructor({ pace = 540 } = {}) {
-    this.pace = pace;
+  /** At `tempo` 1 everybody has time to read what is said. Tests use almost 0. */
+  constructor({ tempo = 1 } = {}) {
+    this.tempo = tempo;
+    this.speed = 'normal';
+    this.pacing = { showTime: () => this.showTime() };
     this.reset();
+  }
+
+  /**
+   * How long the run waits before its next step: as long as people need for the latest
+   * one. The engine only knows that it waits. What is said, and for how long, is decided
+   * by the same functions that show it on the page.
+   */
+  showTime() {
+    return this.tempo && this.tempo * SPEEDS[this.speed] * showTime(this.state(), POLLING);
+  }
+
+  /** Slow, normal or fast. It changes no check and no result, so it may change at any time. */
+  setSpeed({ speed }) {
+    if (typeof speed !== 'string' || !Object.hasOwn(SPEEDS, speed)) throw new RequestError(400, 'The speed must be slow, normal or fast.');
+    this.speed = speed;
   }
 
   /** A new network with new keys. Nothing from before the reset survives. */
   reset() {
     this.stop();
-    this.own = new Network({ pace: this.pace }); // the person's checks, one after another
+    this.own = new Network(this.pacing); // the person's checks, one after another
     this.network = this.own; // the one on screen: theirs, or an exercise's
     this.attempt = null; // the exercise on screen, if there is one
     this.attempts = {}; // the latest attempt of each exercise
@@ -54,7 +75,7 @@ export class Desk {
   startExercise({ id }) {
     this.assertIdle();
     if (!EXERCISES.some((e) => e.id === id)) throw new RequestError(400, 'Unknown exercise.');
-    const { network, run } = prepareScenario(id, { pace: this.pace });
+    const { network, run } = prepareScenario(id, this.pacing);
     const attempt = { runId: randomUUID().slice(0, 8), id, status: 'running', report: null, network, abort: new AbortController() };
     this.network = network;
     this.attempt = attempt;
@@ -128,6 +149,7 @@ export class Desk {
       job: job?.view() ?? null,
       selections: network.selections.filter((s) => s.jobId === job?.id),
       busy: this.busy,
+      speed: this.speed,
       ownCase: last && { request: last.request, records: last.records }, // what the person last asked for
       switches: Object.fromEntries(own.registry.profiles().filter((p) => HIREABLE.includes(p.role)).map((p) => [p.id, p.available])),
       exercise: attempt && { id: attempt.id, status: attempt.status },

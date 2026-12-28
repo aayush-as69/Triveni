@@ -3,7 +3,7 @@ import { StartButton } from './buttons.jsx';
 import { useWide } from './layout.jsx';
 import { caseName } from './Records.jsx';
 
-export function RunPanel({ busy, draft, setDraft, sample, stepMode, setStepMode, onStart, onRecords }) {
+export function RunPanel({ busy, starting, draft, setDraft, sample, stepMode, setStepMode, onStart, onRecords }) {
   const wide = useWide(); // on a phone the button sits in the bar at the bottom, within reach of a thumb
   const submit = (event) => {
     event.preventDefault();
@@ -27,7 +27,7 @@ export function RunPanel({ busy, draft, setDraft, sample, stepMode, setStepMode,
       </div>
       <label className="check"><input type="checkbox" checked={stepMode} onChange={(e) => setStepMode(e.target.checked)} disabled={busy} /> Pause before each handover</label>
       <button type="button" className="records-button" onClick={onRecords}>4 source records</button>
-      {wide && <StartButton busy={busy} />}
+      {wide && <StartButton busy={busy} starting={starting} />}
     </form>
   );
 }

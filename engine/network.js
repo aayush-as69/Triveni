@@ -12,18 +12,20 @@ import { Job } from './job.js';
 
 export class Network {
   /**
-   * `pace` slows the show down for people: how many milliseconds one beat lasts.
-   * `patience` is how long an agent may take to answer.
+   * `showTime` says how many milliseconds people need to follow the latest events. The
+   * engine knows nothing about how they are shown. `patience` is how long an agent may
+   * take to answer.
    */
-  constructor({ extraProfiles = [], extraSeeds = [], policies = {}, rules, pace = 0, patience = 10_000 } = {}) {
+  constructor({ extraProfiles = [], extraSeeds = [], policies = {}, rules, showTime = () => 0, patience = 10_000 } = {}) {
     this.id = randomUUID().slice(0, 8);
     this.registry = new Registry([...PROFILES, ...extraProfiles]);
     this.ledger = new Ledger(rules);
     for (const seed of [...SEEDS, ...extraSeeds]) this.ledger.record(seed);
     this.policies = policies;
-    this.usualPace = pace;
+    this.showTime = showTime;
     this.patience = patience;
     this.events = [];
+    this.followed = 0; // how many of them people have had time for
     this.jobs = [];
     this.selections = [];
     this.consumed = new Set();
@@ -31,22 +33,25 @@ export class Network {
     this.takeTime();
   }
 
-  /** A pause for the people watching. Skipping it changes no check and no result. */
-  async pause(beats) {
-    if (!this.pace) return;
-    await sleep(this.pace * beats, null, { signal: this.rush.signal }).catch((error) => {
+  /** Lets the people watching catch up. Skipping it changes no check and no result. */
+  async pause() {
+    const news = this.events.slice(this.followed);
+    this.followed = this.events.length;
+    const time = this.hurried || !news.length ? 0 : this.showTime(news);
+    if (!time) return;
+    await sleep(time, null, { signal: this.rush.signal }).catch((error) => {
       if (error.name !== 'AbortError') throw error; // hurried, which is fine
     });
   }
 
   /** Ends the current pause and skips the rest, until the next job. */
   hurry() {
-    this.pace = 0;
+    this.hurried = true;
     this.rush.abort();
   }
 
   takeTime() {
-    this.pace = this.usualPace;
+    this.hurried = false;
     this.rush = new AbortController();
   }
 

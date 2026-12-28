@@ -83,12 +83,22 @@ test('work that is given back says why, in a form the page can use', async () =>
 });
 
 test('a pause that breaks ends the job instead of leaving it hanging', async () => {
-  const network = new Network({ pace: 1 });
+  const network = new Network({ showTime: () => 1 });
   const job = start(network);
   network.rush = { signal: 'broken' }; // the timer refuses this
   await job.done;
   assert.deepEqual([job.active, job.state, job.outcome.recommendation], [false, 'needs_review', null]);
   assert.equal(verifiedEntries(network), 0);
+});
+
+test('an exercise that breaks while it holds a message ends the job instead of the server', async (t) => {
+  const terminal = t.mock.method(console, 'error', () => {});
+  const network = new Network();
+  const job = network.startJob({ request: SAMPLE_REQUEST, records: buildCase(), stepMode: true });
+  job.onHold = async () => { throw new Error('a mistake in the exercise'); };
+  await job.done;
+  assert.deepEqual([job.state, job.pending, job.outcome.recommendation], ['needs_review', null, null]);
+  assert.equal(terminal.mock.callCount(), 1);
 });
 
 test('turning Sakshi off stops the job, turning Daksh off as well lets Dhruv and Dhwani finish it', async () => {
@@ -290,7 +300,7 @@ test('step mode holds every handover, and stop there commits nothing further', a
 });
 
 test('a new network starts clean and old work cannot leak into it', async () => {
-  const old = new Network({ pace: 1 });
+  const old = new Network({ showTime: () => 1 });
   const job = start(old);
   await sleep(4);
   job.stop();
@@ -303,7 +313,7 @@ test('a new network starts clean and old work cannot leak into it', async () => 
 });
 
 test('only one job at a time', async () => {
-  const network = new Network({ pace: 1 });
+  const network = new Network({ showTime: () => 1 });
   const job = start(network);
   assert.throws(() => start(network), /already running/);
   job.stop();

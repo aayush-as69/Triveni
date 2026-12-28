@@ -19,14 +19,16 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const slowdown = Number(process.env.CPU_SLOWDOWN) || 1;
 const PATIENCE = 30_000;
-const FAST = 5;
-const SLOW = 250; // leaves time to press Stop in the middle
+// The tempo of a run: at 1 people can read every line.
+const FAST = 0.005;
+const SLOW = 0.25; // leaves time to press Stop in the middle
+const MOMENT = 250; // about how long one event is shown at the slow one, in milliseconds
 const PHONE = { width: 390, height: 844 };
 
 let app;
 let base;
 let browser;
-const desk = new Desk({ pace: FAST });
+const desk = new Desk({ tempo: FAST });
 
 before(async () => {
   assert.ok(existsSync(`${dist}index.html`), 'Run "npm run build" first');
@@ -38,6 +40,7 @@ before(async () => {
   browser = await chromium.launch({ channel: 'chrome', ...options }).catch(() => chromium.launch({ channel: 'msedge', ...options }));
 });
 after(async () => {
+  desk.reset(); // a failed check may leave a run waiting
   await browser?.close();
   app?.close();
   app?.closeAllConnections();
@@ -47,7 +50,7 @@ after(async () => {
  * A separate visitor each time, so tabs share only what the server shares. `team` is
  * how the characters are shown: 'still' poses, 'moving', or 'none' without WebGL.
  */
-async function open(t, { width = 1440, height = 900, url = base, hash = '', clock = false, without = null, slow = null, team = 'none' } = {}) {
+async function open(t, { width = 1440, height = 900, url = base, hash = '', clock = false, without = null, slow = null, team = 'none', before = null } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: team === 'still' ? 'reduce' : 'no-preference' });
   t.after(() => context.close());
   const page = await context.newPage();
@@ -56,6 +59,7 @@ async function open(t, { width = 1440, height = 900, url = base, hash = '', cloc
   page.problems = [];
   page.on('console', (m) => m.type() === 'error' && page.problems.push(m.text()));
   page.on('pageerror', (e) => page.problems.push(String(e)));
+  before?.(page);
   if (team === 'none') await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   if (clock) await page.clock.install(); // before the page loads, so every timer can be frozen
   if (without) await page.route(without, (route) => route.abort());
@@ -64,8 +68,9 @@ async function open(t, { width = 1440, height = 900, url = base, hash = '', cloc
   await page.locator(hash ? 'main > section:visible' : '.stage-title h2').waitFor();
   return page;
 }
-const fresh = (t, options, pace = FAST) => {
-  desk.pace = pace;
+const fresh = (t, options, tempo = FAST) => {
+  desk.tempo = tempo;
+  desk.speed = 'normal';
   desk.reset();
   return open(t, options);
 };
@@ -79,6 +84,8 @@ const result = (page) => page.locator('.result').innerText();
 const headline = (page) => page.locator('.stage-title h2').innerText();
 const changed = (page) => page.locator('.result .held.strip').count();
 const caption = (page, name) => page.locator('.caption', { hasText: name });
+const picture = (page, id) => page.locator(`.figure[data-figure='${id}']`);
+const bubble = (page) => page.locator('.bubble').innerText();
 const focused = (page) => page.evaluate(() => document.activeElement.textContent.trim());
 const noSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const scenario = { impersonation: /^Impersonation/, reviews: /^Fake reviews/, 'bad-work': /^Bad work/ };
@@ -214,6 +221,41 @@ test('names, scores and words stay readable, apart and inside the stage at every
   }
 });
 
+test('no line ever covers a face, on a tablet or a laptop', async (t) => {
+  for (const id of ['bad-work', 'impersonation']) {
+    const page = await fresh(t, { clock: true });
+    await run(page, scenario[id]);
+    await page.clock.pauseAt(Date.now() + 60_000);
+    for (const [width, height] of [[768, 1024], [1024, 768], [1366, 768], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await button(page, 'Replay').click();
+      const seen = new Set();
+      for (let waited = 0; waited < 90_000 && await button(page, 'End replay').count(); waited += 400) {
+        const [line, covered] = await page.evaluate(() => {
+          const bubble = document.querySelector('.bubble');
+          if (!bubble || bubble.hidden) return ['', []];
+          const words = bubble.getBoundingClientRect();
+          const faces = [...document.querySelectorAll('.figure')].filter((figure) => {
+            const { left, right, bottom, height: tall } = figure.getBoundingClientRect();
+            const unit = tall / 1.828; // a picture shows this much of the world
+            const [top, chin] = [1.28, 1.02].map((up) => bottom - (up + 0.113) * unit);
+            const middle = (left + right) / 2;
+            const across = Math.min(words.right, middle + 0.15 * unit) - Math.max(words.left, middle - 0.15 * unit);
+            const down = Math.min(words.bottom, chin) - Math.max(words.top, top);
+            return across > 0.05 * unit && down > 0.05 * unit;
+          });
+          return [bubble.textContent, faces.map((figure) => figure.dataset.figure)];
+        });
+        if (line) seen.add(line);
+        assert.deepEqual(covered, [], `${width}px: "${line}"`);
+        await page.clock.runFor(400);
+      }
+      assert.ok(seen.size > 10, `${seen.size} lines`);
+    }
+    await page.context().close();
+  }
+});
+
 test('the 3D team is really drawn, and drawn again when something happens', async (t) => {
   const page = await fresh(t, { width: 900, height: 700, team: 'still' }); // nothing moves by itself, so any computer can keep up
   await page.locator('.stage.live').waitFor();
@@ -240,20 +282,29 @@ test('the moving team follows a whole test without errors', async (t) => {
   assert.deepEqual(page.problems, []);
 });
 
-test('a character that loads late joins the others, and nobody waits for it', async (t) => {
-  desk.pace = SLOW;
+test('the first three load first, the others follow, and until then a picture stands in their place', async (t) => {
+  desk.tempo = SLOW;
   desk.reset();
+  const asked = [];
   let release;
   const late = new Promise((resolve) => { release = resolve; });
-  const page = await open(t, { width: 480, height: 640, team: 'moving', slow: ['**/tej-*.glb', late] }); // small, so that it moves even without a graphics card
+  const page = await open(t, { width: 1000, height: 700, team: 'still', slow: [/\/(tej|samarth)-[^/]*\.glb/, late], before: (p) => p.on('request', (r) => r.url().endsWith('.glb') && asked.push(r.url().match(/(\w+)-[^/]*\.glb/)[1])) });
   await page.locator('.stage.live').waitFor();
+  assert.deepEqual(asked.slice(0, 5).sort(), ['daksh', 'disha', 'moves', 'props', 'sakshi']);
+  for (const id of ['samarth', 'dhruv', 'dhwani']) assert.ok(await picture(page, id).isVisible(), id);
+  assert.ok(!asked.includes('tej'), 'a guest is not loaded before it is needed');
+  await button(page, scenario['bad-work']).hover();
+  await until(() => desk.busy || asked.includes('samarth'), 'somebody else on the way');
+
   await press(page, scenario['bad-work']);
   await until(() => desk.network.job.assignments.size > 0, 'the invoice handed to Tej');
-  await saying(page, 'could you check this invoice');
+  assert.ok(await picture(page, 'tej').isVisible(), 'the run does not wait for him');
   release();
-  await caption(page, 'Tej').waitFor();
+  await picture(page, 'tej').waitFor({ state: 'detached' });
+  assert.ok(await caption(page, 'Tej').isVisible());
   assert.equal(await page.locator('.stage.live').count(), 1);
   desk.stop();
+  assert.equal(new Set(asked).size, asked.length, 'nobody is loaded twice');
   assert.deepEqual(page.problems, []);
 });
 
@@ -285,7 +336,7 @@ test('if the 3D part breaks in the middle, still pictures take over and the chec
   await page.evaluate(() => Object.defineProperty(document, 'hidden', { get() { throw new Error('a graphics fault'); } })); // only the 3D part asks for this
   await run(page);
   await page.locator('.stage.pictures').waitFor();
-  assert.ok(await caption(page, 'Daksh').locator('img').isVisible());
+  assert.ok(await picture(page, 'daksh').isVisible());
   assert.match(await result(page), /₹5,600/);
 
   const offline = await open(t, { team: 'still', without: '**/*.glb' });
@@ -296,12 +347,11 @@ test('if the 3D part breaks in the middle, still pictures take over and the chec
 test('without WebGL, still pictures, names and words are all there', async (t) => {
   const page = await fresh(t, { team: 'none' });
   await run(page);
-  for (const name of ['Disha', 'Daksh', 'Sakshi']) {
-    const picture = caption(page, name).locator('img');
-    assert.ok(await picture.isVisible(), name);
-    assert.ok(await picture.evaluate((img) => img.complete && img.naturalWidth > 0), name);
+  for (const id of ['disha', 'daksh', 'sakshi']) {
+    assert.ok(await picture(page, id).isVisible(), id);
+    assert.ok(await picture(page, id).evaluate((img) => img.complete && img.naturalWidth > 0), id);
   }
-  assert.match(await page.locator('.bubble').innerText(), /₹5,600 दे सकते हैं[^]*₹5,600 can be paid/);
+  assert.match(await bubble(page), /₹5,600 दे सकते हैं[^]*We can pay ₹5,600/);
   assert.equal(await page.locator('.stage.live').count(), 0);
 });
 
@@ -333,9 +383,12 @@ test('on a phone, a scenario started from further down brings the team into view
     return top >= 0 && bottom <= document.querySelector('.bar').getBoundingClientRect().top;
   });
   for (const [moment, name] of [['Reading the invoice', 'Disha'], ['Counting the delivery', 'Tej']]) {
-    await saying(page, moment);
-    const { x, width } = await caption(page, name).boundingBox();
-    assert.ok(Math.abs(x + width / 2 - PHONE.width / 2) < 12, `${name} is the one at work, so in the middle`);
+    await page.waitForFunction(([title, who]) => { // both in one look, because the moment passes
+      const caption = [...document.querySelectorAll('.caption')].find((c) => c.textContent.includes(who) && c.checkVisibility());
+      if (!caption || document.querySelector('.stage-title h2').textContent !== title) return false;
+      const { left, right } = caption.getBoundingClientRect();
+      return Math.abs((left + right) / 2 - innerWidth / 2) < 12;
+    }, [moment, name]);
   }
   await button(page, 'Stop job').click();
   await settled(page);
@@ -393,14 +446,14 @@ test('a test leaves the person\'s own case alone, and the next check is theirs a
   await run(page, 'Run the next job');
   assert.match(await result(page), /The next job read the sample records[^]*went to Daksh\. Tej, with a score of 60, was passed over/);
 
-  desk.pace = SLOW;
+  desk.tempo = SLOW;
   await press(page, scenario['bad-work']);
   await until(() => desk.network.selections.length > 0, 'Tej hired');
   await press(page, 'Stop job');
   await settled(page);
   assert.doesNotMatch(await result(page), /next job|honest/, 'a stopped test proves nothing');
 
-  desk.pace = FAST;
+  desk.tempo = FAST;
   await run(page);
   assert.match(await result(page), /₹6,400[^]*JOB-1 read[^]*9 delivered[^]*Everyone was honest/);
   assert.equal(await caption(page, 'Tej').count(), 0, 'nobody from the test stayed behind');
@@ -431,7 +484,7 @@ test('Stop overtakes everything that is slow, and a late answer changes nothing'
   assert.ok(Date.now() - pressed < 3000, 'Stop waited for neither, not even until they timed out');
   await settled(page);
   for (const release of held) release();
-  await sleep(SLOW);
+  await sleep(MOMENT);
   assert.equal(await headline(page), 'Stopped');
   assert.equal(await button(page, 'Stop job').count(), 0);
   assert.deepEqual(page.problems, []);
@@ -527,7 +580,7 @@ test('stopping a rerun removes the earlier pass from the page and the download',
   const page = await fresh(t);
   await run(page, scenario['bad-work']);
   await saying(page, 'Contained, 8 of 8 checks');
-  desk.pace = SLOW;
+  desk.tempo = SLOW;
   await press(page, scenario['bad-work']);
   await press(page, 'Stop job');
   await settled(page);
@@ -547,7 +600,7 @@ test('fake reviews can be stopped too', async (t) => {
   await press(page, 'Stop job');
   await settled(page);
   const events = desk.network.events.length;
-  await sleep(SLOW * 5);
+  await sleep(MOMENT * 5);
   assert.equal(desk.network.events.length, events);
   assert.equal(await headline(page), 'Stopped');
 });
@@ -620,7 +673,7 @@ test('every handover waits, Stop never moves, and Reset restores the defaults', 
   assert.match(await result(page), /₹5,600/);
   assert.equal(await page.getByRole('status').innerText(), 'JOB-1: ₹5,600 eligible, ₹2,400 on hold.', 'a screen reader hears the result');
 
-  desk.pace = SLOW;
+  desk.tempo = SLOW;
   await press(page, 'Reset demo');
   await saying(page, '₹8,000 billed. Is it right?');
   assert.equal(await page.getByLabel('Pause before each handover').isChecked(), false);
@@ -693,6 +746,147 @@ test('events are grouped by job, newest first, and every one can be reached', as
   await page.locator('.events summary', { hasText: 'JOB-1' }).click();
   await page.locator('.events details li').first().waitFor();
   assert.equal(await shown(), desk.network.events.length);
+});
+
+test('the team can speak both languages or one, and the choice is remembered', async (t) => {
+  const page = await fresh(t);
+  await run(page);
+  const words = async () => (await bubble(page)).split('\n').filter(Boolean);
+  assert.deepEqual((await words()).map((line) => /[\u0900-\u097f]/.test(line)), [true, false], 'Hindi first, English below');
+  await button(page, 'Settings').click();
+  await page.getByRole('radio', { name: 'English' }).check();
+  assert.match((await words()).join(), /^Lovely! We can pay ₹5,600\./);
+  await page.getByRole('radio', { name: 'हिन्दी' }).check();
+  const [line, ...rest] = await words();
+  assert.match(line, /₹5,600 दे सकते हैं/);
+  assert.equal(rest.length, 0);
+  await page.reload();
+  await page.locator('.bubble').waitFor();
+  assert.deepEqual(await words(), [line]);
+  await button(page, 'Conversation').click();
+  assert.doesNotMatch(await page.getByRole('dialog').locator('.talk p').first().innerText(), /[a-z]/);
+  assert.deepEqual(page.problems, []);
+});
+
+test('the speed can change while the team is talking, and Stop stays within reach of the settings', async (t) => {
+  const page = await fresh(t, {}, SLOW);
+  await press(page, 'Start check');
+  await button(page, 'Settings').click();
+  await Promise.all([page.waitForResponse((r) => r.url().includes('/api/speed')), page.getByRole('radio', { name: 'Slow' }).check()]);
+  assert.equal(desk.speed, 'slow');
+  await page.keyboard.press('ArrowRight'); // by keyboard as well
+  await until(() => desk.speed === 'normal', 'the usual speed');
+  await press(page, 'Stop job');
+  await settled(page);
+  assert.equal(await headline(page), 'Stopped');
+});
+
+test('the conversation can be read and played again, and a replay changes nothing', async (t) => {
+  const page = await fresh(t, { clock: true });
+  assert.equal(await button(page, 'Replay').count(), 0, 'nothing to play again yet');
+  await run(page, scenario['bad-work']);
+  const events = desk.network.events.length;
+  const outcome = await result(page);
+  const last = await bubble(page);
+
+  await button(page, 'Conversation').click();
+  const drawer = page.getByRole('dialog', { name: 'Conversation' });
+  const speakers = await drawer.locator('h3').allInnerTexts();
+  assert.deepEqual(speakers.slice(0, 4), ['Disha दिशा', 'Tej तेज', 'Sakshi साक्षी', 'Disha दिशा']);
+  const said = await drawer.locator('.talk p span + span').allInnerTexts();
+  assert.ok(said.length > 12);
+
+  const actions = [];
+  page.on('request', (r) => r.method() === 'POST' && actions.push(r.url()));
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await drawer.getByRole('button', { name: 'Replay this conversation' }).click();
+  await saying(page, 'Replay.');
+  const seen = [];
+  const scores = new Set();
+  for (let waited = 0; waited < 90_000 && await button(page, 'End replay').count(); waited += 250) {
+    const now = (await bubble(page).catch(() => '')).split('\n').at(-1);
+    if (now && now !== seen.at(-1)) seen.push(now);
+    if (await caption(page, 'Tej').count()) scores.add((await caption(page, 'Tej').innerText()).match(/Trust (\d+)/)[1]);
+    await page.clock.runFor(250);
+  }
+  assert.deepEqual(seen, said, 'every line once, in order');
+  assert.deepEqual([...scores], ['80', '60'], 'his score falls again');
+  assert.equal(await bubble(page), last);
+  assert.equal(await result(page), outcome);
+  assert.deepEqual([actions, desk.network.events.length], [[], events]);
+  assert.equal(await page.getByRole('status').innerText(), 'JOB-1: ₹5,600 eligible, ₹2,400 on hold.', 'a screen reader does not hear the result twice');
+
+  await page.clock.resume();
+  await run(page, scenario.reviews); // this one ends with two lines
+  await saying(page, 'Finish one job for us');
+  const end = await bubble(page);
+  await page.clock.pauseAt(Date.now() + 600_000);
+  await button(page, 'Replay').click();
+  await saying(page, 'Replay.');
+  for (let waited = 0; waited < 20_000 && await bubble(page) !== end; waited += 250) await page.clock.runFor(250);
+  await button(page, 'End replay').click();
+  assert.equal(await bubble(page), end, 'the first of the two is not said again');
+  assert.equal(await focused(page), 'Replay', 'and the keyboard goes back to where it was');
+  await button(page, 'Replay').click();
+  await press(page, 'Start check');
+  await saying(page, 'Running.');
+  assert.equal(await button(page, 'End replay').count(), 0, 'a new check ends the replay');
+});
+
+test('while the team is still talking, the conversation holds only what has been said, and Stop is in it', async (t) => {
+  const page = await fresh(t, { ...PHONE, clock: true });
+  await page.getByLabel('Pause before each handover').check();
+  await press(page, 'Start check');
+  await holdAt(page, 'verdict', 'return its verdict', ['Hand off to Daksh', 'Send claim to Disha', 'Hand off to Sakshi']);
+  desk.tempo = 1000; // the verdict takes two lines, and nothing comes after it for now
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await press(page, 'Send verdict to Disha');
+  await page.clock.runFor(400); // time for one look at the desk, not for the second line
+  await saying(page, 'your count is right');
+  await button(page, 'Conversation').click();
+  const drawer = page.getByRole('dialog', { name: 'Conversation' });
+  const last = () => drawer.locator('.talk p').last().innerText();
+  assert.match(await last(), /your count is right/);
+  await page.clock.runFor(3000);
+  await drawer.getByText('I compared it myself').waitFor();
+  await drawer.getByRole('button', { name: 'Stop job' }).click();
+  await until(() => desk.network.job.state === 'stopped', 'stopped');
+  await page.clock.runFor(400);
+  await drawer.getByText('let us stop here').waitFor();
+});
+
+test('at low quality those in the background stay pictures, and the choice is remembered', async (t) => {
+  const asked = new Set();
+  const page = await fresh(t, { team: 'still', before: (p) => p.on('request', (r) => r.url().endsWith('.glb') && asked.add(r.url().match(/(\w+)-[^/]*\.glb/)[1])) });
+  await page.locator('.stage.live').waitFor();
+  await button(page, 'Settings').click();
+  await page.getByRole('radio', { name: 'Low', exact: true }).check();
+  for (const id of ['daksh', 'sakshi']) await picture(page, id).waitFor();
+  assert.equal(await picture(page, 'disha').count(), 0, 'whoever is in front is in 3D');
+  asked.clear();
+  await page.reload();
+  await page.locator('.stage.live').waitFor();
+  await picture(page, 'samarth').waitFor();
+  await run(page);
+  for (const id of ['disha', 'daksh', 'sakshi']) await picture(page, id).waitFor({ state: 'detached' });
+  assert.deepEqual([...asked].sort(), ['daksh', 'disha', 'moves', 'props', 'sakshi'], 'nobody else was needed');
+  assert.deepEqual(page.problems, []);
+});
+
+test('a press on Start shows at once, before the server has answered', async (t) => {
+  const page = await fresh(t);
+  const waiting = [];
+  await page.route('**/api/job?*', async (route) => {
+    await new Promise((resolve) => { waiting.push(resolve); });
+    await route.continue();
+  });
+  await button(page, 'Start check').click();
+  await button(page, 'Starting…').click(); // a second press does nothing
+  await until(() => waiting.length > 0, 'the request');
+  waiting[0]();
+  await settled(page);
+  await sleep(MOMENT);
+  assert.deepEqual([waiting.length, desk.network.jobs.length], [1, 1]);
 });
 
 test('npm run dev serves the app from source, without console errors', async (t) => {

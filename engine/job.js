@@ -11,8 +11,6 @@ const MAX_ACTIONS = 60;
 const MAX_RECEIVING_ATTEMPTS = 2; // the first worker plus one replacement
 const OPENS_ASSIGNMENT = { assign: 'receiving', review_request: 'review' };
 const KEEPS_TURN = new Set(['accept', 'claim']);
-// How long people get to follow each step, in beats.
-const BEATS = { tool: 1.7, discover: 2.2, assign: 4.4, accept: 1.5, claim: 2.8, review_request: 4.4, verdict: 3.4, decline: 3, evidence_request: 3 };
 const FINAL_STATES = new Set(['completed', 'needs_review', 'needs_context', 'answered']);
 
 const freshMemory = () => ({ inbox: null, records: {}, intent: null, ranking: null, sent: [], error: null, claim: null });
@@ -44,16 +42,14 @@ export class Job {
   async run() {
     this.turnId = this.requesterId;
     this.log(this.turnId, 'Job started', this.request);
-    let beat = 1;
     for (let n = 0; n < MAX_ACTIONS && this.active; n += 1) {
       const actorId = this.turnId;
       try {
-        await Promise.race([this.network.pause(beat), this.ended]);
+        await Promise.race([this.network.pause(), this.ended]);
         if (!this.active) break;
         const action = await this.ask(actorId);
         if (!this.active) break; // the job ended while the agent was thinking
         this.turnId = await this.perform(actorId, action);
-        beat = BEATS[action.message ?? action.type] ?? 1;
       } catch (error) {
         if (this.active) this.fail(actorId, error);
       }
@@ -295,7 +291,7 @@ export class Job {
       if (this.state === 'paused') this.state = 'running';
       resolve();
     };
-    this.onHold?.();
+    Promise.resolve(this.onHold?.()).catch((error) => this.fail(message.actorId, error)); // an exercise that breaks ends the job, too
     return promise;
   }
 

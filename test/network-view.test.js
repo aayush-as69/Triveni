@@ -11,14 +11,14 @@ const settled = async (desk) => {
   return describeLanes(desk.state());
 };
 const attack = (id) => {
-  const desk = new Desk({ pace: 0 });
+  const desk = new Desk({ tempo: 0 });
   desk.startExercise({ id });
   return settled(desk);
 };
 const brief = (agent) => agent && [agent.name, agent.note, agent.change];
 
 test('an untouched network shows candidates and nobody chosen', () => {
-  const lanes = describeLanes(new Desk({ pace: 0 }).state());
+  const lanes = describeLanes(new Desk({ tempo: 0 }).state());
   assert.deepEqual(lanes.map((l) => l.chosen?.name ?? null), ['Disha', null, null]);
   assert.deepEqual(lanes[1].others.map((a) => [a.name, a.score, a.note]), [['Samarth', 75, ''], ['Daksh', 70, ''], ['Dhruv', 65, '']]);
 });
@@ -38,7 +38,7 @@ test('a forged message changes nobody\'s score or place', async () => {
 });
 
 test('while a job runs, the notes show whose turn it is and who is waiting', async () => {
-  const desk = new Desk({ pace: 0 });
+  const desk = new Desk({ tempo: 0 });
   desk.startJob({ request: SAMPLE_REQUEST, stepMode: true });
   const waiting = async (message) => {
     while (desk.network.job.pending?.message !== message) await sleep(1);
@@ -50,7 +50,7 @@ test('while a job runs, the notes show whose turn it is and who is waiting', asy
   desk.stop();
   assert.ok(describeLanes(desk.state()).every((lane) => !/Waiting|Working/.test(lane.chosen?.note ?? '')));
 
-  desk.pace = 5;
+  desk.tempo = 0.01;
   desk.reset();
   desk.startJob({ request: SAMPLE_REQUEST });
   assert.equal(describeLanes(desk.state())[0].chosen.note, 'Working now');
@@ -59,7 +59,7 @@ test('while a job runs, the notes show whose turn it is and who is waiting', asy
 
 test('the page lists the records a job opened, and names the ones it did not', async () => {
   const read = async (change) => {
-    const desk = new Desk({ pace: 0 });
+    const desk = new Desk({ tempo: 0 });
     for (const id of change.off ?? []) desk.setAvailable({ id, available: false });
     desk.startJob({ request: change.request ?? SAMPLE_REQUEST, inputs: { ...SAMPLE_INPUTS, ...change.inputs } });
     await settled(desk);

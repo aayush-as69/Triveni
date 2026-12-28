@@ -169,6 +169,15 @@ def wobble(part, amount, period, phase=0.0):
     return add
 
 
+def tap(part, amount, period):
+    """One finger bends and stretches, for counting, thinking and scratching."""
+    def add(p, t):
+        hand = getattr(p, part)
+        index, others, thumb = hand.curl
+        return replace(p, **{part: replace(hand, curl=(index + amount * (0.5 - 0.5 * np.cos(2 * np.pi * t / period)), others, thumb))})
+    return add
+
+
 STAND = Pose()
 PAPER = Hand(at=(0.045, 0.720, 0.245), elbow=(0.8, -0.5, -0.2), fingers=(-0.30, 0.35, 0.85), thumb=(-0.2, 0.9, -0.3), curl=(0.45, 0.60, 0.7), hold=(0, -24, 0))
 ON_HIP = Hand(at=(0.205, 0.610, 0.010), elbow=(1, 0.1, -0.25), fingers=(-0.65, -0.45, 0.55), thumb=(0.2, 0.3, -0.9), curl=(0.35, 0.45, 0.2))
@@ -201,7 +210,7 @@ def clips():
     chin = Hand(at=(0.062, 0.835, 0.205), elbow=(0.55, -0.8, 0.1), fingers=(-0.30, 0.90, -0.10), thumb=(-0.6, 0.1, 0.5), curl=(0.35, 0.75, 0.3))
     prop = Hand(at=(-0.075, 0.690, 0.175), elbow=(0.7, -0.6, -0.2), fingers=(-0.95, 0.10, 0.25), thumb=(0.1, 0.95, 0.1), curl=(0.3, 0.35, 0.2))
     ponder = replace(STAND, left=prop, right=chin, spine=(0, 2, 0), head=(-8, 3, 9), neck=(-3, 2, 3))
-    think = clip([(0, ponder), (1.5, replace(ponder, head=(7, -6, 7)))], breathe(3.0, 0.6), 3.0, True)
+    think = clip([(0, ponder), (1.5, replace(ponder, head=(7, -6, 7)))], both_add(breathe(3.0, 0.6), tap('right', 0.42, 0.75)), 3.0, True)
 
     study = replace(STAND, right=PAPER, left=Hand(at=(0.030, 0.745, 0.232), elbow=(0.9, -0.6, 0), fingers=(-0.55, 0.05, 0.80), thumb=(0.1, 0.95, -0.1), curl=(0.05, 0.85, 0.5)), spine=(0, 5, 0), neck=(0, 7, 0), head=(-6, 13, -2))
     read = clip([(0, study), (1.2, replace(study, head=(4, 15, 2))), (2.0, replace(study, head=(6, 17, 2)))], both_add(breathe(3.0, 0.5), wobble('left', (0.030, 0.012, 0.004), 1.5)), 3.0, True)
@@ -209,7 +218,7 @@ def clips():
     peer = replace(STAND, hips=(0, -0.045, -0.050), lean=(0, 12, 0), spine=(0, 12, 0), chest=(0, 7, 0), neck=(0, 0, 0), head=(-7, -9, -4),
                    left=Hand(at=(0.150, 0.470, 0.290), elbow=(0.9, 0.2, -0.3), fingers=(-0.2, -0.5, 0.8), thumb=(-0.95, 0.1, 0), curl=(0.35, 0.45, 0.1)),
                    right=Hand(at=(0.060, 0.560, 0.330), elbow=(0.9, 0.3, -0.2), fingers=(-0.15, -0.75, 0.62), thumb=(-0.9, 0.1, 0), curl=(0.0, 0.95, 0.5)))
-    count = clip([(0, peer), (1.2, replace(peer, head=(8, -7, 4)))], both_add(breathe(2.4, 0.4), wobble('right', (0.062, 0.020, 0.026), 1.2)), 2.4, True)
+    count = clip([(0, peer), (1.2, replace(peer, head=(8, -7, 9)))], both_add(breathe(2.4, 0.4), wobble('right', (0.062, 0.020, 0.026), 1.2), tap('right', 0.34, 0.6)), 2.4, True)
 
     note = replace(STAND, left=CLIPBOARD, right=PENCIL, spine=(0, 5, 0), neck=(0, 7, 0), head=(5, 14, 3))
     write = clip([(0, note), (1.4, replace(note, head=(-3, 16, 2))), (2.1, replace(note, head=(0, 3, 0)))], both_add(breathe(2.8, 0.4), wobble('right', (0.022, 0.007, 0.004), 0.7)), 2.8, True)
@@ -236,6 +245,11 @@ def clips():
     recoil = replace(STAND, hips=(0, 0.004, -0.040), lean=(0, -5, 0), spine=(0, -6, 0), head=(0, -8, 0), left=Hand(at=(0.250, 0.660, 0.140), elbow=(0.9, -0.3, -0.3), curl=(0.05, 0.05, -0.5)), right=Hand(at=(0.250, 0.660, 0.140), elbow=(0.9, -0.3, -0.3), curl=(0.05, 0.05, -0.5)))
     sad = clip([(0, STAND), (0.30, recoil), (0.55, recoil), (1.25, slump), (2.6, replace(slump, head=(-4, -1, 7)))], breathe(3.2, 0.4))
 
+    sheepish = replace(STAND, hips=(0.016, -0.016, -0.034), lean=(-9, -3, 0), spine=(-4, 1, 3), neck=(0, 5, 0), head=(-13, 5, 9), foot_left=(0.082, 0.095, -0.010, 2, 0), foot_right=(0.084, 0.095, 0.014, 14, 0),
+                       left=Hand(at=(0.200, 0.505, 0.070), elbow=(0.8, 0, -0.6), curl=(0.35, 0.45, 0)),
+                       right=Hand(at=(0.292, 1.075, -0.040), elbow=(1, 0.10, 0.35), fingers=(-0.62, 0.66, -0.42), thumb=(-0.2, -0.75, -0.6), curl=(0.20, 0.30, 0.0)))
+    caught = clip([(0, sheepish), (1.2, replace(sheepish, head=(-9, 8, 12)))], both_add(breathe(2.4, 0.6), wobble('right', (0.010, 0.012, 0.004), 0.6), tap('right', 0.30, 0.6)), 2.4, True)
+
     good = replace(STAND, hips=(0.012, -0.012, 0.010), lean=(-4, 0, 0), head=(3, -3, 5), left=ON_HIP,
                    right=Hand(at=(0.225, 0.790, 0.225), elbow=(0.7, -0.7, -0.2), fingers=(-0.45, 0.05, 0.90), thumb=(0.05, 1.0, 0.05), curl=(1.0, 1.0, -0.8)))
     cheer = clip([(0, STAND), (0.34, good), (0.50, replace(good, right=replace(good.right, at=(0.225, 0.822, 0.242)))), (0.66, good), (2.2, good)], both_add(breathe(3.6, 0.6), nod(0.55, 11)))
@@ -254,4 +268,4 @@ def clips():
     me = clip([(0, hand_up), (0.4, replace(hand_up, hips=(-0.004, 0.010, 0), right=replace(hand_up.right, at=(0.315, 1.055, 0.110)))), (0.8, hand_up)], breathe(1.6, 0.4), 1.6, True)
 
     return {'idle': idle, 'think': think, 'read': read, 'count': count, 'write': write, 'walk': walk(), 'give': give, 'take': take, 'doubt': doubt,
-            'halt': halt, 'sad': sad, 'cheer': cheer, 'ask': ask, 'boast': boast, 'talk': talk, 'me': me}
+            'halt': halt, 'caught': caught, 'sad': sad, 'cheer': cheer, 'ask': ask, 'boast': boast, 'talk': talk, 'me': me}

@@ -3,15 +3,15 @@ import { StopButton } from './buttons.jsx';
 import { portrait } from './team/Stage.jsx';
 
 const PERSONALITY = {
-  disha: 'Curious leader who guides everyone',
-  daksh: 'Friendly, skilled and dependable',
-  sakshi: 'Observant, and a little sceptical',
-  tej: 'Fast, impatient and overconfident',
-  dhwani: 'Cheerful and talkative',
-  maya: 'Mysterious and mischievous',
-  samarth: 'Strong and capable',
-  dhruv: 'Calm and reliable',
-  gappu: 'Playful and boastful',
+  disha: 'Caring team leader. Calm, friendly and encouraging.',
+  daksh: 'Curious problem solver. Casual, observant and practical.',
+  sakshi: 'Intelligent investigator. Precise, confident and slightly witty.',
+  dhruv: 'Dependable specialist. Quiet and straightforward.',
+  samarth: 'Experienced colleague. Patient and reassuring.',
+  dhwani: 'Cheerful reviewer. Energetic and expressive.',
+  tej: 'Overconfident shortcut taker. Impatient and persuasive.',
+  maya: 'Clever impersonator. Charming, and suspiciously confident.',
+  gappu: 'Lovable show-off. Dramatic and funny.',
 };
 
 export function Profile({ desk, id, onClose, act }) {

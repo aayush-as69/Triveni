@@ -192,6 +192,59 @@ Checks after the fixes, 08:20 to 08:55:
 - The demo video was made again, because the page had changed.
 - Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
 
+## The coworkers, 28 December 2026, from 13:43
+
+Aayush sent a plan in two parts: make the 3D stage lighter, and make the Hindi conversations sound like people. It has a quality table, an order for loading the characters, targets, a personality for each of the nine, better wording for old lines, four written scenes, a table of reactions, reading times, and a list of controls. The work was done on a branch, so `main` stayed ready to submit.
+
+**Conversations.** The old lines came one for each event, at fixed gaps. By the plan's count, 8 of the 16 in a normal check stayed for less than a second.
+
+- One event can now start a short exchange, and each of the nine has a voice in `web/team/lines.js`. A voice changes the words, never the facts. 38 checks with every kind of record, and both sets of voices, are read back by a test that compares each number with the records.
+- The engine lost its timing. Before each step it asks how long people need, and the desk answers with the reading time of the lines on stage. Nothing stays for less than 1.5 seconds. A normal check went from about 21 to 31 seconds, Bad work from 39 to 51. On Fast they take 19 and 30. Slow, Normal and Fast change that, and Skip ahead still drops it.
+- Replay and Conversation are worked out from the event list. For seven kinds of run, a test compares every replayed moment with what was on stage live.
+- New reactions: Sakshi raises her hand and steps in, Tej is startled, then scratches his head and looks away, eyes go up while somebody thinks, fingers move while they count, a right answer gets a nod, and after Stop everybody looks at the person.
+- Behind the team there is now a quiet drawing of a small office.
+
+**The 3D stage.** Measured on this computer, before and after:
+
+| | Before | After |
+| --- | --- | --- |
+| Characters and movements loaded when the team appears | 3.06 MB | 1.76 MB |
+| Loaded in an ordinary visit | 4.44 MB | 3.09 MB, or 1.76 MB at Low |
+| Work for the page while nobody moves | 447 ms in every second | 134 ms, 103 at Low |
+| Work for the page during a check | 475 ms in every second | 190 ms at Balanced, 382 at High |
+| Drawing calls a second while nobody moves | 15,240 | 5,080, 660 at Low |
+| The 3D code | 756 KB | 740 KB |
+
+The work was measured with the graphics card left out of the sum, because this computer has none. The page can be used after 0.1 seconds, and the 3D team appears after 1.5, both over the local network. Whether it holds 30 or 60 pictures a second on a real phone or laptop is not known. **Settings** shows the rate, so that can be checked in a moment.
+
+What was decided differently from the plan, and why:
+
+- **Maya's line.** In the plan she says "send me the bill". What she really sends is a forged claim, so she says "all fine, pass the bill", and Disha answers that the bill passes only for a proven identity.
+- **Names.** Disha calls a colleague by name first and hands over the invoice next, so the name is not said twice.
+- **The 3D code is still one file.** Almost all of it is Three.js itself. Only an unused part of GSAP could be left out. It loads after the page is ready to use.
+- **Voice acting** is left for later, as the plan says.
+
+What went wrong on the way:
+
+- **Mistake: whoever loaded late never came.** The new loading queue stopped after its first round, so Tej stayed a still picture. Seen on the first screenshots of Bad work.
+- **Mistake: half of the still poses were wrong.** To save work, people in the background move in every second picture only. With movement switched off there is just one picture, so some never took their pose.
+- **Mistake: "let us look at the bill", and then she refused to open it.** Disha said it as soon as she understood the request, also when the request was not to check yet. Found by reading the conversations of 18 unusual cases. She now says it when she really opens the order. The same reading found "one of these is damaged" with no receipt to say how many arrived.
+- **Mistake: a speech bubble changed its shape while its speaker walked,** and at some sizes it covered a face. Found by watching runs picture by picture. The side and the width are now chosen once for each line, by where people will end up. A check replays two scenarios on two tablet and two laptop sizes and looks for covered faces.
+- **Mistake: the speed button looked dead** until the server had answered. A new browser check found it. **Start** says "Starting…" at once now, too.
+- **Mistake: the conversation ran ahead of the stage.** When somebody said two lines in a row, the list showed the second before it was spoken. Its first check only looked at a moment with one line. Before trying it with deliberate faults the check was made harder, and then it failed.
+- **Mistake: a small change of code could stop the server.** The impersonation test took for granted that Daksh is hired. While preparing a new exercise for the live call, giving Samarth his missing permission, it crashed. Maya now copies whoever is hired, and a test that breaks only ends its job. The version on `main` has this fault as well.
+
+Checks on the finished version, 15:54 to 16:39:
+
+- From a fresh copy on Node 22.18.0 and again on 24.24.0: strict install, lint, 152 of 152 tests, all four scenario commands, build, and 37 of 37 browser checks in Chrome, at the first attempt.
+- With the internet cut off: the tests, the bad-work attack and the browser checks still pass.
+- With the page slowed 6 times, 36 of 37 browser checks passed at first. One looked for the person at work a moment after reading the title, and by then the scene had moved on. It now looks at both at once, and all 37 pass.
+- An accessibility scan (axe) found no violations in 158 states.
+- Testing the tests: 86 rules were broken one at a time, and 84 were caught at first. Of 22 new behaviours of the page, 20 were caught at first. One was missed: after a replay the team said its last two lines again. One left the checks waiting for ever instead of failing. All are caught now, and a failed check ends the run it left behind.
+- Every step in the rehearsal guide was carried out. A penalty of 5 still fails 17 tests.
+- The demo video was made again, because the page had changed.
+- Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
+
 ## Design choices
 
 - **The real job continues after the impersonation attempt.** Daksh therefore reaches 75 by the end. The report measures scores immediately around the attack and says so.
@@ -201,9 +254,10 @@ Checks after the fixes, 08:20 to 08:55:
 - **Scores are applied in order.** The prompt gave one formula over the totals, limited to 0 and 100 at the end. With that, an agent with 14 successes could fail and still show 100. Applying each outcome in turn gives the same numbers everywhere else in the demo.
 - **What counts as the same work.** For a worker, the same records. For a reviewer, the same records and the same claim, so catching Tej and then confirming Daksh are two pieces of work.
 - **A test has its own network.** Trust carries over between jobs in one network. That is the point of it, so a test that shares yours would change it.
+- **The run waits for the reader.** Pacing the engine, not a film of it, keeps Stop and approvals real. The price is a longer run, so there is a speed setting and Skip ahead.
 - **Stopping is easy, approving is exact.** A mistaken Stop costs a rerun. A mistaken approval could let unseen work through.
 
 ## People and AI
 
-- **Aayush** supplied the brief and plan (made with AI help), asked for the repository, created it on GitHub, brought in all three audits, sent the priorities for the page redesign, and set the direction for the team: names, looks, personalities, sample lines and tagline. Anything he reviewed or changed outside this session is not recorded here.
+- **Aayush** supplied the brief and plan (made with AI help), asked for the repository, created it on GitHub, brought in all three audits, sent the priorities for the page redesign, set the direction for the team: names, looks, personalities, sample lines and tagline, and sent the plan for the new dialogue, reactions, reading times and 3D quality. Anything he reviewed or changed outside this session is not recorded here.
 - **Claude** wrote the code, tests, characters, documents and recordings, and chose which audit suggestions to change or decline.

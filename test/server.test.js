@@ -13,8 +13,8 @@ import { SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 const request = SAMPLE_REQUEST;
 const withInputs = (change) => ({ request, inputs: { ...SAMPLE_INPUTS, ...change } });
 
-async function serve(t, pace = 0, distFolder = '/nonexistent') {
-  const desk = new Desk({ pace });
+async function serve(t, tempo = 0, distFolder = '/nonexistent') {
+  const desk = new Desk({ tempo });
   const app = createApp({ desk, distFolder });
   app.listen(0, '127.0.0.1');
   await once(app, 'listening');
@@ -81,7 +81,7 @@ test('a missing record or an unreadable count is a review, not an error', async 
 });
 
 test('stop over HTTP, then reset leaves nothing behind', async (t) => {
-  const { get, post, until } = await serve(t, 10);
+  const { get, post, until } = await serve(t, 0.01);
   const first = await (await post('/api/job', { request })).json();
   await until((s) => s.events.length > 2);
   const stopped = await (await post('/api/stop')).json();
@@ -104,7 +104,7 @@ test('exercises run over HTTP and report', async (t) => {
 });
 
 test('fake reviews can be stopped like any other run', async (t) => {
-  const { get, post, until } = await serve(t, 20);
+  const { get, post, until } = await serve(t, 0.02);
   for (const command of ['/api/stop', '/api/reset']) {
     await post('/api/exercise', { id: 'reviews' });
     await until((s) => s.events.length === 1);
@@ -126,7 +126,7 @@ test('a stopped rerun never shows or exports the earlier pass as its own', async
   const passed = (await get()).attempts['bad-work'];
   assert.equal(passed.report.passed, true);
 
-  desk.pace = 20;
+  desk.tempo = 0.02;
   await post('/api/exercise', { id: 'bad-work' });
   await until((s) => s.events.length > 3);
   await post('/api/stop');
@@ -139,7 +139,7 @@ test('a stopped rerun never shows or exports the earlier pass as its own', async
   const network = (id) => file.networks.find((n) => n.networkId === file.attempts.find((a) => a.id === id).networkId);
   assert.equal(network('bad-work').jobs[0].state, 'stopped');
   assert.equal(network('impersonation').jobs[0].state, 'completed');
-  assert.equal(network('reviews').events.length, 5);
+  assert.equal(network('reviews').events.filter((e) => e.refused).length, 5);
   assert.doesNotMatch(JSON.stringify(file), /PRIVATE|privateKey/i);
 });
 
@@ -147,7 +147,7 @@ test('a test never touches the person\'s own agents, scores, settings or history
   for (const id of ['impersonation', 'reviews', 'bad-work']) {
     for (const stopEarly of [false, true]) {
       const name = `${id}${stopEarly ? ', stopped early' : ''}`;
-      const { get, post, settle, until } = await serve(t, stopEarly ? 10 : 0);
+      const { get, post, settle, until } = await serve(t, stopEarly ? 0.01 : 0);
       await post('/api/job', withInputs({ deliveredUnits: 9 }));
       const before = await settle();
       await post('/api/availability', { id: 'daksh', available: false });
@@ -201,7 +201,7 @@ test('the next job after a test runs where the test left its mark, and only when
 });
 
 test('a stopped test has no next job', async (t) => {
-  const { post, until } = await serve(t, 10);
+  const { post, until } = await serve(t, 0.01);
   await post('/api/exercise', { id: 'bad-work' });
   await until((s) => s.events.length > 2);
   assert.equal((await post('/api/next')).status, 409, 'nor does a running one');
@@ -238,7 +238,7 @@ test('only workers and reviewers can be switched off', async (t) => {
 });
 
 test('bad requests get a clear answer and never stop the server', async (t) => {
-  const { base, get, post, send, raw } = await serve(t, 20);
+  const { base, get, post, send, raw } = await serve(t, 0.02);
   const status = async (promise) => (await promise).status;
   assert.equal(await status(post('/api/exercise', { id: 'nope' })), 400);
   assert.equal(await status(fetch(`${base}/api/nope`)), 404);
@@ -346,7 +346,7 @@ test('a fault on the server is not passed off as a missing page', async (t) => {
 });
 
 test('skipping ahead drops the pauses, not the checks, and only for the run on screen', async (t) => {
-  const { desk, get, post, settle } = await serve(t, 60_000); // at this pace nothing would ever finish by itself
+  const { desk, get, post, settle } = await serve(t, 1000); // at this tempo nothing would ever finish by itself
   for (const id of ['bad-work', 'reviews', 'impersonation']) {
     await post('/api/exercise', { id });
     assert.equal((await get()).busy, true);
@@ -358,12 +358,34 @@ test('skipping ahead drops the pauses, not the checks, and only for the run on s
   assert.equal((await settle()).job.outcome.recommendation.eligiblePaise, 560_000);
   await post('/api/job', { request });
   await sleep(30);
-  assert.equal((await get()).busy, true, 'the next run is back at the usual pace');
+  assert.equal((await get()).busy, true, 'the next run takes its time again');
+  desk.stop();
+});
+
+test('the speed changes how long things are shown and nothing else, and it outlives a reset', async (t) => {
+  const { desk, get, post, settle } = await serve(t);
+  assert.equal((await get()).speed, 'normal');
+  for (const speed of ['turbo', '', null, 2, ['fast'], 'toString']) assert.equal((await post('/api/speed', { speed })).status, 400, String(speed));
+  assert.equal((await get()).speed, 'normal');
+  const amounts = [];
+  for (const speed of ['slow', 'fast']) {
+    assert.equal((await post('/api/speed', { speed })).status, 200);
+    await post('/api/job', { request });
+    const { job, events } = await settle();
+    amounts.push([job.outcome.recommendation.eligiblePaise, events.filter((e) => e.jobId === job.id).length]);
+  }
+  assert.deepEqual(amounts, [[560_000, 21], [560_000, 21]]);
+  await post('/api/reset');
+  assert.equal((await get()).speed, 'fast');
+
+  desk.tempo = 1000; // while something runs, too
+  await post('/api/job', { request });
+  assert.equal((await post('/api/speed', { speed: 'slow' })).status, 200);
   desk.stop();
 });
 
 test('skipping ahead never approves a handover that is waiting for a person', async (t) => {
-  const { desk, get, post, until } = await serve(t, 60_000);
+  const { desk, get, post, until } = await serve(t, 1000);
   await post('/api/job', { request, stepMode: true });
   await post('/api/hurry');
   const { id } = (await until((s) => s.job.pending)).job.pending;
@@ -375,7 +397,7 @@ test('skipping ahead never approves a handover that is waiting for a person', as
 });
 
 test('an exercise that holds messages itself never asks a person to approve them', async (t) => {
-  const { get, post, until } = await serve(t, 20);
+  const { get, post, until } = await serve(t, 0.02);
   await post('/api/exercise', { id: 'impersonation' });
   const seen = [];
   await until((s) => {

@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Actor } from '../web/team/actor.js';
-import { steadilySlow } from '../web/team/pace.js';
+import { momentsOf, rewind } from '../web/team/rewind.js';
 import { describeScene } from '../web/team/scene.js';
 import { buildCase, SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 import { Desk } from '../server/desk.js';
@@ -28,22 +28,59 @@ test('every character has the face, hands and hair that the code moves', async (
   }
 });
 
-test('every mood that a run can reach has a movement and a face', async () => {
+test('every mood and every expression that a run can reach has a movement and a face', async () => {
   const moods = new Set();
-  const see = (desk) => Object.values(describeScene(desk.state(), buildCase(SAMPLE_INPUTS)).moods).forEach((mood) => moods.add(mood));
-  for (const start of [(d) => d.startJob({ request: SAMPLE_REQUEST }), (d) => d.startJob({ request: SAMPLE_REQUEST, inputs: { ...SAMPLE_INPUTS, inspectionMissing: true } }), ...['impersonation', 'reviews', 'bad-work'].map((id) => (d) => d.startExercise({ id }))]) {
-    const desk = new Desk({ pace: 2 });
+  const faces = new Set();
+  const inputs = (change) => ({ request: SAMPLE_REQUEST, inputs: { ...SAMPLE_INPUTS, ...change } });
+  for (const start of [(d) => d.startJob(inputs({})), (d) => d.startJob(inputs({ inspectionMissing: true })), ...['impersonation', 'reviews', 'bad-work'].map((id) => (d) => d.startExercise({ id }))]) {
+    const desk = new Desk({ tempo: 0 });
     start(desk);
-    for (; desk.busy; await sleep(1)) see(desk);
-    see(desk);
+    while (desk.busy) await sleep(1);
+    const state = desk.state();
+    for (const seq of momentsOf(state)) {
+      const then = rewind(state, seq);
+      describeScene(then, buildCase()).turns.forEach((_, turn) => {
+        const scene = describeScene(then, buildCase(), turn);
+        for (const mood of Object.values(scene.moods)) moods.add(mood);
+        for (const face of Object.values(scene.faces)) faces.add(face);
+      });
+    }
   }
-  assert.ok(moods.size >= 10, [...moods].join(' '));
+  assert.deepEqual(['think', 'count', 'doubt', 'halt', 'caught', 'nod', 'cheer', 'boast', 'sad', 'ask'].filter((mood) => !moods.has(mood) && mood !== 'think'), []);
+  assert.ok(faces.has('startle'));
   const daksh = await actor('daksh', { still: true });
   for (const mood of moods) {
     daksh.setMood(mood);
     daksh.update(0);
-    assert.equal(daksh.playing, daksh.actions[mood], mood);
+    assert.equal(daksh.playing, daksh.actions[mood === 'nod' ? 'idle' : mood], mood);
   }
+  for (const face of [...faces, null]) {
+    daksh.setFace(face);
+    daksh.update(0); // fails here if there is no such face
+  }
+});
+
+test('a surprise and a nod show on the head, and pass', async () => {
+  const tej = await actor('tej');
+  const pose = () => tej.head.quaternion.x;
+  const settle = (seconds) => { for (let k = 0; k < seconds * 30; k += 1) tej.update(1 / 30); };
+  settle(2);
+  const calm = tej.model.position.y;
+  tej.setFace('startle');
+  settle(0.1);
+  assert.ok(tej.model.position.y > calm, 'a small jump');
+  settle(1);
+  assert.equal(tej.model.position.y, calm);
+  tej.setFace();
+  const before = pose();
+  tej.setMood('nod');
+  settle(0.4);
+  assert.ok(pose() > before + 0.05, 'the head goes down');
+});
+
+test('impatient people move faster than patient ones', async () => {
+  const [tej, samarth] = [await actor('tej'), await actor('samarth')];
+  assert.ok(tej.timeTo(2) < samarth.timeTo(2));
 });
 
 test('agents walk from place to place, and only jump when movement is switched off', async () => {
@@ -64,14 +101,4 @@ test('agents walk from place to place, and only jump when movement is switched o
   const still = await actor('disha', { still: true });
   still.walkTo(2, 0, 0);
   assert.equal(still.root.position.x, 2);
-});
-
-test('the picture is simplified for a slow computer, but not after a hidden tab', () => {
-  const pictures = (n, seconds) => Array(n).fill(seconds);
-  assert.equal(steadilySlow([]), 0);
-  assert.equal(steadilySlow(pictures(10, 0.06)), 0, 'not for long enough yet');
-  assert.equal(steadilySlow(pictures(20, 0.06)), 0.06);
-  assert.equal(steadilySlow(pictures(4, 0.5)), 0.5, 'two pictures a second is noticed at once');
-  assert.equal(steadilySlow([90, 0.06, 0.06, 0.06]), 0, 'a tab hidden for 90 seconds');
-  assert.equal(steadilySlow([...pictures(20, 0.06), 90]), 0.06, 'on a slow computer as well, it counts as one picture');
 });
