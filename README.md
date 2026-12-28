@@ -38,6 +38,15 @@ Write requests in English. The small classifier knows no other language, and ask
 
 If port 5173 is busy, set `PORT`. In PowerShell: `$env:PORT=3000; npm run dev`.
 
+## Put it online with Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/aayush-as69/Triveni)
+
+1. Press the button and sign in to Render. It reads `render.yaml` and lists one free web service, with no keys, database or disk.
+2. Approve it, wait for the first build, and open the address Render shows, such as `https://triveni.onrender.com`.
+
+Online, every visitor gets a desk of their own (`server/visitors.js`). On the free plan the server sleeps after 15 minutes without visitors. The next one waits about a minute, and everybody starts afresh.
+
 ## The job
 
 | Record | Fact |
@@ -143,7 +152,7 @@ The idea came from a reviewer reconstructing how a disputed invoice was handled:
 ## Limits
 
 - One trusted registry in one process holds every key. If it is compromised, so is the network. A real deployment would keep keys with their owners.
-- There is no login. The server listens only on your own computer and refuses other hosts. Do not host it as it is.
+- There is no login. On your own computer the server answers only that computer. Online, a random cookie gives each browser its own desk, so nobody can see or stop somebody else's run. Everything is in memory, so a restart, a new version or the free plan's sleep clears it, and nothing stops somebody who floods it with requests.
 - Colluding owners, or people who falsify the source records, can still produce a wrong answer that looks verified.
 - Owner independence relies on the registry's owner names being true.
 - Someone can still earn trust honestly, then cheat once. Review catches the claim, but only because this job has an objective answer. Subjective work would need another method.

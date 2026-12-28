@@ -341,7 +341,7 @@ test('a fault on the server is not passed off as a missing page', async (t) => {
   const log = t.mock.method(console, 'error', () => {});
   const { base } = await serve(t, 0, null); // no folder to read from
   const answer = await fetch(base);
-  assert.deepEqual([answer.status, (await answer.json()).error], [500, 'Something went wrong on the local server.']);
+  assert.deepEqual([answer.status, (await answer.json()).error], [500, 'Something went wrong on the server.']);
   assert.equal(log.mock.callCount(), 1, 'and the terminal says what it was');
 });
 

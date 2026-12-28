@@ -1,0 +1,14 @@
+# Triveni on Render: one free web service. Render reads this file when a Blueprint is made
+# from the repository. It needs no keys, no database and no disk.
+services:
+  - type: web
+    name: triveni
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node server/index.js # as npm start does, but Render's signal to stop reaches it directly
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '24.24.0'

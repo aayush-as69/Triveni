@@ -245,6 +245,23 @@ Checks on the finished version, 15:54 to 16:39:
 - The demo video was made again, because the page had changed.
 - Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
 
+## Ready for Render, 28 December 2026, from 17:16
+
+Aayush asked for a version that can be put online with Render. Until then the server answered only the computer it runs on, so online every request for data would have been refused. And with one shared desk, one visitor's Reset would have cleared another one's run. This is what two audits had listed as "not done". It still has no user accounts.
+
+- **A desk for every visitor.** Online, a random cookie that only the browser holds leads to the visitor's own desk (`server/visitors.js`). On one's own computer nothing changes: one desk for all tabs, no cookie, nobody else gets in.
+- **What switches it on** is `RENDER_EXTERNAL_HOSTNAME`, which Render sets by itself. The server then answers only that name, over https, and only its own page.
+- **Memory.** At most 200 desks, and one that nobody has used for 30 minutes goes, together with its run. 200 desks with four runs each took 145 MB here. The free plan has 512.
+- **`render.yaml`** describes the service: free, Node 24.24.0, no keys, no database.
+- **Mistake: the server would not have stopped when asked.** Started with `npm start`, the signal to stop ended npm and left the server running. Found by trying it. Render now starts the server directly.
+
+Checks:
+
+- A clean copy was built and started with the commands from `render.yaml` on Node 24.24.0, and opened in Chrome over https as two visitors at once. One stopped and reset, and the other's run went on. A second tab and a link from another site led to the same desk.
+- 160 of 160 tests, 8 of them new, and 37 of 37 browser checks pass.
+- Testing the tests: 23 of the new rules were broken one at a time, and all 23 were caught.
+- Not tested: Render itself. Nothing has been put online from here.
+
 ## Design choices
 
 - **The real job continues after the impersonation attempt.** Daksh therefore reaches 75 by the end. The report measures scores immediately around the attack and says so.

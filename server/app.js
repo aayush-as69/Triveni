@@ -24,11 +24,14 @@ const ACTIONS = {
   '/api/reset': (desk) => desk.reset(),
 };
 
-export function createApp({ desk, distFolder, devMiddleware }) {
+/** On this computer everybody shares one `desk`. Online there are `visitors`, each with a desk of their own. */
+export function createApp({ desk, visitors, distFolder, devMiddleware }) {
+  const door = visitors ?? onThisComputer(desk);
   const handle = async (req, res) => {
     const url = URL.parse(req.url, 'http://localhost');
     if (!url) throw new RequestError(400, 'That address is not valid.');
-    if (url.pathname.startsWith('/api/')) return api(desk, req, res, url);
+    if (url.pathname.startsWith('/api/')) return api(door, req, res, url);
+    if (visitors && url.pathname === '/health') return res.end('ok'); // Render asks this every few seconds
     if (devMiddleware) return devMiddleware(req, res);
     return staticFile(distFolder, url.pathname, res);
   };
@@ -38,26 +41,30 @@ export function createApp({ desk, distFolder, devMiddleware }) {
     res.setHeader('content-security-policy', "frame-ancestors 'none'"); // no other site may put this page in a frame
     handle(req, res).catch((error) => {
       if (!error.status) console.error(error);
-      json(res, error.status ?? 500, { error: error.status ? error.message : 'Something went wrong on the local server.' });
+      json(res, error.status ?? 500, { error: error.status ? error.message : 'Something went wrong on the server.' });
     });
   });
 }
 
-async function api(desk, req, res, { pathname, searchParams }) {
+/** Every tab on this computer shares one desk, and no other computer or page may use it. */
+const onThisComputer = (desk) => ({
+  allows: ({ host = '', origin }) => THIS_COMPUTER.test(host) && (!origin || origin.replace(/^https?:\/\//, '') === host),
+  deskFor: () => desk,
+});
+
+async function api(door, req, res, { pathname, searchParams }) {
   const read = READS[pathname];
   const action = ACTIONS[pathname];
   if (!read && !action) throw new RequestError(404, 'Not found');
 
-  // Only this page, opened on this computer, may read the desk or press its buttons.
-  const { host = '', origin } = req.headers;
-  const sameHost = !origin || origin.replace(/^https?:\/\//, '') === host;
-  if (!THIS_COMPUTER.test(host) || !sameHost) throw new RequestError(403, 'Requests must come from this page on this computer.');
+  if (!door.allows(req.headers)) throw new RequestError(403, 'Only this page itself may use the desk.');
 
   const method = read ? 'GET' : 'POST';
   if (req.method !== method) {
     res.setHeader('allow', method);
     throw new RequestError(405, `Use ${method} here.`);
   }
+  const desk = door.deskFor(req, res);
   if (read) {
     if (pathname === '/api/export') res.setHeader('content-disposition', 'attachment; filename="triveni-evidence.json"');
     return json(res, 200, read(desk, searchParams));

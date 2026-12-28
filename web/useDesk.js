@@ -1,8 +1,11 @@
-// Live state from the local server. Events arrive through a sequence cursor and
+// Live state from the server. Events arrive through a sequence cursor and
 // are only ever displayed, never invented here.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const TIMEOUT = 5000;
+const SILENT = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  ? 'The local server is not answering. Check that it is still running in your terminal.'
+  : 'The server is not answering. It may be waking up, which takes about a minute.';
 
 export function useDesk() {
   const [desk, setDesk] = useState(null);
@@ -52,7 +55,7 @@ export function useDesk() {
         setError((e) => (e?.offline ? null : e));
       } catch {
         // Not offline if anything else was answered in the meantime.
-        if (live && lastAnswer.current.number === number) setError({ offline: true, message: 'The local server is not answering. Check that it is still running in your terminal.' });
+        if (live && lastAnswer.current.number === number) setError({ offline: true, message: SILENT });
       }
       if (live) timer = setTimeout(poll, busy ? 200 : 1200);
     };
@@ -70,7 +73,7 @@ export function useDesk() {
       setError(null);
       return true;
     } catch (e) {
-      setError({ message: e instanceof TypeError || e.name === 'TimeoutError' ? 'No answer from the local server. If the action went through, it will show here.' : e.message });
+      setError({ message: e instanceof TypeError || e.name === 'TimeoutError' ? 'No answer from the server. If the action went through, it will show here.' : e.message });
       return false;
     }
   }, [call]);
