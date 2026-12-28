@@ -33,7 +33,10 @@ export class Network {
 
   /** A pause for the people watching. Skipping it changes no check and no result. */
   async pause(beats) {
-    if (this.pace) await sleep(this.pace * beats, null, { signal: this.rush.signal }).catch(() => {});
+    if (!this.pace) return;
+    await sleep(this.pace * beats, null, { signal: this.rush.signal }).catch((error) => {
+      if (error.name !== 'AbortError') throw error; // hurried, which is fine
+    });
   }
 
   /** Ends the current pause and skips the rest, until the next job. */

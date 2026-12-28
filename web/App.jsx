@@ -7,7 +7,7 @@ import { Stage } from './team/Stage.jsx';
 import { RunPanel } from './RunPanel.jsx';
 import { StatusBar } from './StatusBar.jsx';
 import { RecordsDrawer } from './Records.jsx';
-import { PassedOver, Result, StageTitle } from './Result.jsx';
+import { Others, Result, StageTitle } from './Result.jsx';
 import { Scenarios } from './Scenarios.jsx';
 import { TrustReplay } from './TrustReplay.jsx';
 import { TestReports } from './TestReports.jsx';
@@ -39,34 +39,36 @@ function useTab() {
     addEventListener('hashchange', change);
     return () => removeEventListener('hashchange', change);
   }, []);
-  const tab = hash.startsWith('report-') ? 'evidence' : TABS.some(([id]) => id === hash) ? hash : 'workspace';
+  const report = hash.startsWith('report-') ? hash : null;
+  const tab = report ? 'evidence' : TABS.some(([id]) => id === hash) ? hash : 'workspace';
 
   const first = useRef(true);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    const target = document.getElementById(hash) ?? document.getElementById(tab);
+    const opening = first.current;
+    first.current = false;
+    if (opening && !report) return; // a page that just opened keeps its focus, unless a report was asked for
+    const target = document.getElementById(hash) ?? document.getElementById(report ? 'reports' : tab);
     if (target.tagName === 'DETAILS') target.open = true;
     scrollTo(0, 0);
     if (target.id !== tab) target.scrollIntoView();
     target.focus({ preventScroll: true });
-  }, [hash, tab]);
-  return tab;
+  }, [hash, report, tab]);
+  return { tab, report };
 }
 
 function Desk({ desk, error, act, dismiss }) {
-  const { job, busy, defaults, networkId } = desk;
+  const { job, busy, defaults, networkId, exercise } = desk;
   const sample = { request: defaults.request, form: toForm(defaults.inputs) };
-  const tab = useTab();
+  const { tab, report } = useTab();
   const [draft, setDraft] = useState(() => firstDraft(desk));
   const [stepMode, setStepMode] = useState(false);
   const [profileId, setProfileId] = useState(null);
   const startedFrom = useRef(null); // the control that started the run, so focus can return to it
   const drawer = useRef(null);
   const inputs = toInputs(draft.form);
-  const stale = Boolean(job) && !busy && !matchesJob(draft, job);
+  const stale = Boolean(job) && !busy && !exercise && !matchesJob(draft, job); // a test has its own records
+  const profiled = desk.agents.some((a) => a.id === profileId);
+  if (profileId && !profiled) setProfileId(null); // gone since, after a reset in another tab
   const scene = describeScene(desk, buildCase(inputs));
 
   const run = async (action, body) => {
@@ -78,9 +80,7 @@ function Desk({ desk, error, act, dismiss }) {
     return started;
   };
   const start = () => run('job', { request: draft.request, inputs, stepMode });
-  const test = async (id) => {
-    if (await run('exercise', { id })) setDraft(sample); // test scenarios always use the sample case
-  };
+  const test = (id) => run('exercise', { id });
   const reset = async () => {
     if (!await act('reset')) return;
     setDraft(sample);
@@ -110,8 +110,8 @@ function Desk({ desk, error, act, dismiss }) {
           <Stage scene={scene} onSelect={setProfileId}>
             <StageTitle desk={desk} scene={scene} />
           </Stage>
-          <PassedOver scene={scene} desk={desk} onSelect={setProfileId} />
-          <Result desk={desk} stale={stale} />
+          <Others scene={scene} desk={desk} onSelect={setProfileId} />
+          <Result desk={desk} stale={stale} onNext={() => run('next')} />
           <Scenarios desk={desk} onTest={test} />
         </section>
 
@@ -123,13 +123,13 @@ function Desk({ desk, error, act, dismiss }) {
           <a className="export" href="/api/export" download>Export evidence</a>
           <Rankings desk={desk} onSelect={setProfileId} />
           <EventList key={networkId} events={desk.events} />
-          <TestReports desk={desk} />
+          <TestReports desk={desk} wanted={report} />
         </section>
         <footer>All companies, people and records here are fictional. Triveni recommends an amount. It never pays anyone.</footer>
       </main>
 
-      <RecordsDrawer drawer={drawer} form={draft.form} sample={defaults.inputs} setForm={(form) => setDraft({ ...draft, form })} disabled={busy} />
-      {profileId && <Profile desk={desk} id={profileId} onClose={() => setProfileId(null)} act={act} />}
+      <RecordsDrawer drawer={drawer} form={draft.form} sample={defaults.inputs} setForm={(form) => setDraft({ ...draft, form })} busy={busy} act={act} />
+      {profiled && <Profile key={profileId} desk={desk} id={profileId} onClose={() => setProfileId(null)} act={act} />}
     </>
   );
 }

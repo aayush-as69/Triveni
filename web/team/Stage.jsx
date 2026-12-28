@@ -1,7 +1,7 @@
 // The team on stage, with their words and names as ordinary text on top. The 3D part
 // loads on its own; until then, or without WebGL, still pictures stand in the same
 // places, so nothing a person needs to read depends on the graphics.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { signed } from '../network.js';
 import { PERSON, spotFor, toScreen, viewFor } from './places.js';
 
@@ -9,13 +9,27 @@ const PICTURES = import.meta.glob('./portraits/*.webp', { query: '?url', import:
 export const portrait = (id) => PICTURES[`./portraits/${id}-head.webp`];
 const figure = (id) => PICTURES[`./portraits/${id}.webp`];
 
-const EVERYONE = ['disha', 'daksh', 'sakshi', 'tej', 'dhwani', 'maya', 'samarth', 'dhruv', 'gappu'];
+const TEAM = ['disha', 'daksh', 'sakshi', 'samarth', 'dhruv', 'dhwani']; // always in the network
+const GUESTS = ['tej', 'maya', 'gappu']; // arrive with a test scenario
 const TITLE_HEIGHT = 50;
 const SECOND_LINE = 1300; // when two people speak, how long the first one has the floor
 const prefersStill = matchMedia('(prefers-reduced-motion: reduce)');
 const canDraw = () => Boolean(document.createElement('canvas').getContext('webgl2'));
 
-export function Stage({ scene, onSelect, children }) {
+/** If the 3D part ever breaks, still pictures take over and the rest of the page carries on. */
+export class Stage extends Component {
+  state = { broken: false };
+
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+
+  render() {
+    return <Team {...this.props} flat={this.state.broken} />;
+  }
+}
+
+function Team({ scene, onSelect, children, flat }) {
   const box = useRef(null);
   const canvas = useRef(null);
   const theatre = useRef(null);
@@ -25,7 +39,7 @@ export function Stage({ scene, onSelect, children }) {
   const speech = scene.speech.slice(0, turn + 1);
   const speaker = speech.at(-1)?.by;
 
-  useEffect(() => openStage({ box: box.current, canvas: canvas.current, theatre, setMode, setView }), []);
+  useEffect(() => openStage({ box: box.current, canvas: canvas.current, theatre, setMode, setView, flat }), [flat]);
 
   // Tell the stage what is true now. It works out how to get there. Names and words are
   // put in place before anything is painted, so a new bubble never flashes in a corner.
@@ -82,48 +96,60 @@ function Stars({ sent, refused }) {
   );
 }
 
-/** Loads the 3D stage and keeps it the size of its box. Returns how to close it. */
-function openStage({ box, canvas, theatre, setMode, setView }) {
-  let closed = false;
-  let live = null;
-  const giveUp = () => {
-    live?.close();
-    live = theatre.current = null;
-    if (!closed) setMode('pictures');
-  };
-  const measure = () => {
-    const { clientWidth: width, clientHeight: height } = box;
-    if (!width || !height) return;
-    live?.resize(width, height);
-    setView(viewFor(width, height));
-  };
-  const sizes = new ResizeObserver(measure);
-  sizes.observe(box);
+/**
+ * Measures the box, and loads the 3D stage as soon as there is a box to fill: on
+ * another tab it has no size, so nothing is loaded there. Returns how to close it.
+ */
+function openStage({ box, canvas, theatre, setMode, setView, flat }) {
+  let size = null;
+  let live = null; // from the moment it exists, so a failure at any point can dispose of it
   // Draw only while it can be seen.
   const seen = new IntersectionObserver(([entry]) => (entry.isIntersecting ? live?.start() : live?.pause()));
+  const close = () => {
+    canvas.removeEventListener('webglcontextlost', usePictures);
+    seen.disconnect();
+    live?.close();
+    live = theatre.current = null;
+  };
+  const usePictures = () => {
+    close();
+    setMode('pictures');
+  };
 
-  if (canDraw()) import('./theatre.js').then(async ({ Theatre }) => {
+  const load = async () => {
+    const { Theatre } = await import('./theatre.js');
+    if (!size) return; // closed in the meantime
     const opened = new Theatre(canvas, { still: prefersStill.matches, onFrame: () => arrange(box, opened.view, (id) => opened.screenSpot(id)) });
-    await opened.load(EVERYONE);
-    if (closed) return opened.close();
-    live = theatre.current = opened;
-    canvas.addEventListener('webglcontextlost', giveUp);
-    measure();
+    live = opened;
+    canvas.addEventListener('webglcontextlost', usePictures);
+    await opened.load(TEAM);
+    if (live !== opened) return;
+    opened.resize(size.width, size.height); // it must know its size before anybody is shown
+    theatre.current = opened;
     seen.observe(box);
     setMode('live');
-    return undefined;
-  }).catch((error) => {
-    console.info('Showing still pictures, because the 3D team could not start:', error.message);
-    giveUp();
+    await opened.load(GUESTS);
+  };
+
+  const sizes = new ResizeObserver(() => {
+    const { clientWidth: width, clientHeight: height } = box;
+    if (!width || !height) return;
+    const first = !size;
+    size = { width, height };
+    theatre.current?.resize(width, height);
+    setView(viewFor(width, height));
+    if (!first || flat || !canDraw()) return;
+    load().catch((error) => {
+      console.info('Showing still pictures, because the 3D team could not start:', error.message);
+      usePictures();
+    });
   });
+  sizes.observe(box);
 
   return () => {
-    closed = true;
+    size = null;
     sizes.disconnect();
-    seen.disconnect();
-    canvas.removeEventListener('webglcontextlost', giveUp);
-    live?.close();
-    theatre.current = null;
+    close();
   };
 }
 

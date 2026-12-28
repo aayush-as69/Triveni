@@ -8,28 +8,34 @@ export function useDesk() {
   const [desk, setDesk] = useState(null);
   const [error, setError] = useState(null);
   const latest = useRef(null);
-  const lastAnswer = useRef('');
+  const lastAnswer = useRef({ number: 0, text: '' });
   const queue = useRef(Promise.resolve());
 
   /** Asks for the latest state, or performs an action. Both answer with the state. */
   const call = useCallback((action, body) => {
-    // One request at a time, so an older answer can never overwrite a newer one.
-    const turn = queue.current.then(async () => {
-      const { networkId = '', events = [] } = latest.current ?? {};
+    const send = async () => {
+      const asked = latest.current ?? { networkId: '', events: [] };
+      const address = `/api/${action ?? 'state'}?network=${asked.networkId}&since=${asked.events.at(-1)?.seq ?? 0}`;
       const signal = AbortSignal.timeout(TIMEOUT);
-      const response = await (action
-        ? fetch(`/api/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
-        : fetch(`/api/state?network=${networkId}&since=${events.at(-1)?.seq ?? 0}`, { signal }));
-      const answer = await response.text();
-      if (!response.ok) throw new Error(JSON.parse(answer).error);
-      if (answer === lastAnswer.current) return; // nothing changed, so nothing is drawn again
-      lastAnswer.current = answer;
-      const next = JSON.parse(answer);
-      const known = next.networkId === networkId ? events : [];
+      const response = await fetch(address, action ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal } : { signal });
+      const text = await response.text();
+      if (!response.ok) throw new Error(JSON.parse(text).error);
+      // The server numbers its answers, so a late one can never replace a newer one.
+      const number = Number(response.headers.get('x-answer'));
+      if (number < lastAnswer.current.number) return;
+      const same = text === lastAnswer.current.text;
+      lastAnswer.current = { number, text };
+      if (same) return; // nothing changed, so nothing is drawn again
+      const next = JSON.parse(text);
+      // It holds only what is new, so it continues what is on screen, or what was when it was asked for.
+      const known = [latest.current, asked].find((d) => d?.networkId === next.networkId)?.events ?? [];
       const lastSeq = known.at(-1)?.seq ?? 0;
       latest.current = { ...next, events: [...known, ...next.events.filter((e) => e.seq > lastSeq)] };
       setDesk(latest.current);
-    });
+    };
+    // Actions arrive in the order they were pressed. Stop and reading wait for nothing.
+    if (!action || action === 'stop') return send();
+    const turn = queue.current.then(send);
     queue.current = turn.catch(() => {});
     return turn;
   }, []);
@@ -40,11 +46,13 @@ export function useDesk() {
     let timer;
     let live = true;
     const poll = async () => {
+      const { number } = lastAnswer.current;
       try {
         await call();
         setError((e) => (e?.offline ? null : e));
       } catch {
-        setError({ offline: true, message: 'The local server is not answering. Check that it is still running in your terminal.' });
+        // Not offline if anything else was answered in the meantime.
+        if (live && lastAnswer.current.number === number) setError({ offline: true, message: 'The local server is not answering. Check that it is still running in your terminal.' });
       }
       if (live) timer = setTimeout(poll, busy ? 200 : 1200);
     };

@@ -80,6 +80,47 @@ test('fake reviews: each refused rating is counted, and nobody else is dragged i
   assert.deepEqual([last.title, last.goods], ['All five ratings refused', null]);
 });
 
+test('fake reviews: if one ever got through, the stage would not claim that all five were refused', async () => {
+  const { desk } = await attack('reviews');
+  const state = desk.state();
+  const refused = state.events.filter((e) => e.refused);
+  const scene = describeScene({ ...state, events: state.events.filter((e) => e !== refused[4]) }, sample);
+  assert.deepEqual([scene.title, scene.stars.refused, scene.moods.gappu], ['4 of 5 ratings refused', 4, 'boast']);
+});
+
+test('work given back for want of a reviewer does not blame the records', async () => {
+  const givenBack = async (inputs, ...off) => {
+    const { scenes } = await play((desk) => {
+      for (const id of off) desk.setAvailable({ id, available: false });
+      desk.startJob({ request: SAMPLE_REQUEST, inputs: { ...SAMPLE_INPUTS, ...inputs } });
+    });
+    const scene = scenes.findLast((s) => s.focus === 'daksh' && s.moods.daksh === 'doubt');
+    return [scene.title, scene.speech[0].en];
+  };
+  assert.deepEqual(await givenBack({}, 'sakshi'), ['Nobody independent can check it', 'Without an independent check, this count is not confirmed.']);
+  assert.deepEqual(await givenBack({ deliveredUnits: 12, damagedUnits: 0 }), ['The records do not add up', 'These records do not add up.']);
+  assert.equal((await givenBack({ inspectionMissing: true }))[0], 'A record is missing');
+});
+
+test('asking only to see the records ends with Disha having read two of them', async () => {
+  const { last } = await play((desk) => desk.startJob({ request: 'Please open the order for INV-104' }));
+  assert.deepEqual([last.title, last.speech[0].en], ['Order and invoice read', 'I have read the order and the bill. See below.']);
+});
+
+test('after a test, the next job passes over whoever cheated, who stands with the other candidates', async () => {
+  for (const [id, cheat] of [['impersonation', 'maya'], ['reviews', 'gappu'], ['bad-work', 'tej']]) {
+    const { desk } = await attack(id);
+    desk.startNextJob();
+    const seen = [];
+    while (desk.busy) {
+      seen.push(describeScene(desk.state(), sample).places[cheat]?.at);
+      await sleep(1);
+    }
+    assert.ok(seen.every((place) => place === 'bench' || place === undefined), `${id}: ${seen}`);
+    assert.deepEqual(at(describeScene(desk.state(), sample)), { disha: 'left', daksh: 'middle', sakshi: 'right' }, id);
+  }
+});
+
 test('nobody ever stands inside somebody else, on a laptop, a tablet or a phone', async () => {
   const runs = [await check(), await attack('impersonation'), await attack('reviews'), await attack('bad-work')];
   const stages = [[1336, 508], [1302, 410], [960, 400], [704, 540], [358, 514]].map(([width, height]) => viewFor(width, height));

@@ -1,5 +1,7 @@
-// The one piece of server state: the network on screen, plus the latest attempt
-// of each exercise. Browser input is checked here before it reaches the engine.
+// The one piece of server state: the person's own network, the latest attempt of each
+// exercise in a network of its own, and which of them is on screen. A test can never
+// change the person's agents, scores or history. Browser input is checked here before
+// it reaches the engine.
 import { randomUUID } from 'node:crypto';
 import { buildCase, SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 import { Network } from '../engine/network.js';
@@ -25,10 +27,10 @@ export class Desk {
   /** A new network with new keys. Nothing from before the reset survives. */
   reset() {
     this.stop();
-    this.network = new Network({ pace: this.pace });
+    this.own = new Network({ pace: this.pace }); // the person's checks, one after another
+    this.network = this.own; // the one on screen: theirs, or an exercise's
     this.attempt = null; // the exercise on screen, if there is one
     this.attempts = {}; // the latest attempt of each exercise
-    this.ownCase = null; // the network of the person's own last job, kept for the export
   }
 
   get busy() {
@@ -41,14 +43,13 @@ export class Desk {
     if (typeof stepMode !== 'boolean') throw new RequestError(400, 'stepMode must be true or false.');
     checkInputs(inputs);
     this.attempt = null;
-    this.ownCase = this.network;
-    this.network.startJob({ request, records: buildCase(inputs), stepMode });
+    this.network = this.own;
+    this.own.startJob({ request, records: buildCase(inputs), stepMode });
   }
 
   /**
-   * Each attempt has its own ID and its own fresh network, which then stays open
-   * to inspect. Starting again replaces the earlier attempt, so an old pass can
-   * never stand in for a new run.
+   * Each attempt has its own ID and its own fresh network. Starting again replaces
+   * the earlier attempt, so an old pass can never stand in for a new run.
    */
   startExercise({ id }) {
     this.assertIdle();
@@ -65,6 +66,13 @@ export class Desk {
       console.error('An exercise failed:', error);
       settle('failed');
     });
+  }
+
+  /** The sample job once more, in the network of the test on screen, to see what it learned. */
+  startNextJob() {
+    this.assertIdle();
+    if (this.attempt?.status !== 'finished') throw new RequestError(409, 'Finish a test scenario first.');
+    this.network.startJob({ request: SAMPLE_REQUEST, records: buildCase() });
   }
 
   /** Stops whatever is running. Never refused, because stopping is the safe direction. */
@@ -92,11 +100,12 @@ export class Desk {
     job.proceed();
   }
 
+  /** For the person's own checks only. Every test starts with everybody available. */
   setAvailable({ id, available }) {
     this.assertIdle();
-    const agent = this.network.registry.get(id);
+    const agent = this.own.registry.get(id);
     if (!HIREABLE.includes(agent?.role) || typeof available !== 'boolean') throw new RequestError(400, 'Only workers and reviewers can be switched on or off.');
-    this.network.registry.setAvailable(id, available);
+    this.own.registry.setAvailable(id, available);
   }
 
   assertIdle() {
@@ -109,8 +118,9 @@ export class Desk {
    * Its size does not grow with the number of past jobs.
    */
   state({ networkId, since = 0 } = {}) {
-    const { network, attempt } = this;
+    const { network, attempt, own } = this;
     const { job } = network;
+    const last = own.job;
     return {
       networkId: network.id,
       agents: network.agents().map((agent) => ({ ...agent, ...this.trustSummary(agent.id) })),
@@ -118,6 +128,8 @@ export class Desk {
       job: job?.view() ?? null,
       selections: network.selections.filter((s) => s.jobId === job?.id),
       busy: this.busy,
+      ownCase: last && { request: last.request, records: last.records }, // what the person last asked for
+      switches: Object.fromEntries(own.registry.profiles().filter((p) => HIREABLE.includes(p.role)).map((p) => [p.id, p.available])),
       exercise: attempt && { id: attempt.id, status: attempt.status },
       exercises: EXERCISES,
       attempts: Object.fromEntries(Object.values(this.attempts).map(({ runId, id, status, report }) => [id, { runId, status, report }])),
@@ -131,16 +143,16 @@ export class Desk {
     return { seeded: entries.length - checked.length, checked: checked.length, lastChecked: checked.at(-1) ?? null };
   }
 
-  /** The download: the current network, the person's own last case, and every attempt's network. */
+  /** The download: the person's own network, and that of the latest attempt of each exercise. */
   evidence() {
     const attempts = Object.values(this.attempts);
-    const networks = new Set([this.network, this.ownCase ?? this.network, ...attempts.map((a) => a.network)]);
+    const networks = [this.own, ...attempts.map((a) => a.network)];
     return {
-      format: 2,
+      format: 3,
       exportedAt: new Date().toISOString(),
-      currentNetworkId: this.network.id,
+      ownNetworkId: this.own.id,
       attempts: attempts.map(({ runId, id, status, report, network }) => ({ runId, id, status, networkId: network.id, report })),
-      networks: [...networks].map((network) => network.snapshot()),
+      networks: networks.map((network) => network.snapshot()),
     };
   }
 }

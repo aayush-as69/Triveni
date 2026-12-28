@@ -1,18 +1,20 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 import { RequestError } from './desk.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
 const MAX_BODY = 10_000;
 const THIS_COMPUTER = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
+const state = (desk, query) => desk.state({ networkId: query.get('network'), since: cursor(query.get('since')) });
 const READS = {
-  '/api/state': (desk, query) => desk.state({ networkId: query.get('network'), since: cursor(query.get('since')) }),
+  '/api/state': state,
   '/api/export': (desk) => desk.evidence(),
 };
 const ACTIONS = {
   '/api/job': (desk, body) => desk.startJob(body),
+  '/api/next': (desk) => desk.startNextJob(),
   '/api/stop': (desk) => desk.stop(),
   '/api/hurry': (desk) => desk.hurry(),
   '/api/proceed': (desk, body) => desk.proceed(body),
@@ -30,10 +32,14 @@ export function createApp({ desk, distFolder, devMiddleware }) {
     return staticFile(distFolder, url.pathname, res);
   };
   // Every error ends here: a readable one for known mistakes, a plain one otherwise.
-  return createServer((req, res) => handle(req, res).catch((error) => {
-    if (!error.status) console.error(error);
-    json(res, error.status ?? 500, { error: error.status ? error.message : 'Something went wrong on the local server.' });
-  }));
+  return createServer((req, res) => {
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('content-security-policy', "frame-ancestors 'none'"); // no other site may put this page in a frame
+    handle(req, res).catch((error) => {
+      if (!error.status) console.error(error);
+      json(res, error.status ?? 500, { error: error.status ? error.message : 'Something went wrong on the local server.' });
+    });
+  });
 }
 
 async function api(desk, req, res, { pathname, searchParams }) {
@@ -57,7 +63,7 @@ async function api(desk, req, res, { pathname, searchParams }) {
   }
   if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')) throw new RequestError(415, 'Send JSON.');
   action(desk, await readBody(req));
-  return json(res, 200, desk.state());
+  return json(res, 200, state(desk, searchParams));
 }
 
 const cursor = (text) => (/^\d{1,9}$/.test(text ?? '') ? Number(text) : 0);
@@ -84,18 +90,31 @@ async function readBody(req) {
 
 async function staticFile(folder, pathname, res) {
   const isHome = pathname === '/' || pathname === '/index.html';
+  let file;
   try {
-    const file = normalize(isHome ? '/index.html' : decodeURIComponent(pathname));
-    const content = await readFile(join(folder, file));
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
-    res.end(content);
+    file = normalize(isHome ? '/index.html' : decodeURIComponent(pathname));
   } catch {
+    throw new RequestError(400, 'That address is not valid.');
+  }
+  try {
+    const content = await readFile(join(folder, file));
+    // The build puts a fingerprint in every name under /assets, so those never change.
+    const cache = file.startsWith(`${sep}assets${sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache';
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': cache });
+    res.end(content);
+  } catch (error) {
+    if (!['ENOENT', 'EISDIR', 'ENOTDIR', 'ERR_INVALID_ARG_VALUE'].includes(error.code)) throw error; // a real fault, not a wrong address
     res.writeHead(404, { 'content-type': 'text/plain' });
     res.end(isHome ? 'Run "npm run build" first, or use "npm run dev".' : 'Not found');
   }
 }
 
+// The page may get two answers out of order. The number says which is newer. It
+// starts from the clock, so it also keeps rising after the server is restarted.
+let answers = Date.now();
+
 function json(res, status, body) {
-  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  answers += 1;
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-answer': String(answers) });
   res.end(JSON.stringify(body));
 }

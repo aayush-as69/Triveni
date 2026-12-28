@@ -3,7 +3,7 @@
 // On a phone it also holds the Start button.
 import { useEffect, useRef } from 'react';
 import { useWide } from './layout.jsx';
-import { StartButton } from './RunPanel.jsx';
+import { StartButton, StopButton } from './buttons.jsx';
 import { messageText, nameOf } from './text.js';
 
 /** True when the control that had focus has just been disabled or removed. */
@@ -40,7 +40,7 @@ export function StatusBar({ desk, title, error, act, dismiss, startedFrom }) {
       {!wide && !busy && <StartButton busy={busy} />}
       {pending && <button type="button" className="primary" onClick={() => act('proceed', { pendingId: pending.id })}>{approval(pending, agents)}</button>}
       {busy && !pending && <button type="button" onClick={() => act('hurry')}>Skip ahead</button>}
-      {busy && <button type="button" className="stop" onClick={() => act('stop')}>Stop job</button>}
+      {busy && <StopButton act={act} />}
     </div>
   );
 }

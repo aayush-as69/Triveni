@@ -68,11 +68,18 @@ export function lineFor(event, { records, claim, outcome, who, leadId, again }) 
     case 'evidence_request':
       return line('एक रिकॉर्ड कम है। उसके बिना नहीं होगा।', 'One record is missing. I cannot finish without it.');
     case 'decline':
-      return line('ये रिकॉर्ड आपस में मेल नहीं खाते।', 'These records do not add up.');
+      return DECLINED[event.code] ?? DECLINED.cannot_do;
     default:
       return null;
   }
 }
+
+/** Why somebody gives work back, by the reason in the message. */
+const DECLINED = {
+  inconsistent_records: line('ये रिकॉर्ड आपस में मेल नहीं खाते।', 'These records do not add up.'),
+  no_reviewer: line('बिना जाँच के ये गिनती पक्की नहीं मानी जाएगी।', 'Without an independent check, this count is not confirmed.'),
+  cannot_do: line('ये काम मुझसे नहीं होगा।', 'I cannot do this one.'),
+};
 
 function arrived(ordered, receipt) {
   if (!receipt) return line('माल की रसीद ही नहीं है!', 'There is no goods receipt!');
@@ -118,7 +125,7 @@ function ending({ state, recommendation }) {
   return {
     needs_review: line('इसे एक बार आप ही देख लीजिए।', 'Please look at this one yourself.'),
     needs_context: line('ज़रा और बताइए।', 'Tell me a little more.'),
-    answered: line('ऑर्डर और बिल, दोनों खोल दिए हैं।', 'The order and the bill are both open.'),
+    answered: line('ऑर्डर और बिल पढ़ लिए। नीचे देखिए।', 'I have read the order and the bill. See below.'),
     stopped: line('ठीक है, सब रुक गए।', 'All right, everyone has stopped.'),
   }[state];
 }

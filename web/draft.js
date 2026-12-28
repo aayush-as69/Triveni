@@ -30,10 +30,10 @@ const mapValues = (object, change) => Object.fromEntries(Object.entries(object).
 export const toForm = (inputs) => mapValues(inputs, show);
 export const toInputs = (form) => mapValues(form, read);
 
-/** A page that opens onto an existing job starts from that job, not from the sample. */
-export function firstDraft({ job, defaults }) {
-  return job
-    ? { request: job.request, form: toForm(inputsFrom(job.records)) }
+/** A page that opens onto the person's own last case starts from it, not from the sample. */
+export function firstDraft({ ownCase, defaults }) {
+  return ownCase
+    ? { request: ownCase.request, form: toForm(inputsFrom(ownCase.records)) }
     : { request: defaults.request, form: toForm(defaults.inputs) };
 }
 

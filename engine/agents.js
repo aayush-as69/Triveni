@@ -4,6 +4,7 @@
 // agent has been given or has read with its own tools. It never names a partner
 // in code; it picks from the ranking that discovery returned.
 import { checkOrderInvoice, checkReceiving, rupees } from './case.js';
+import { refusesCheck } from './refusal.js';
 
 const RECEIVING_TOOLS = ['receipt.read', 'inspection.read'];
 const REVIEW_TOOLS = ['order.read', 'invoice.read', 'receipt.read', 'inspection.read'];
@@ -54,22 +55,18 @@ export function requesterPolicy(o) {
   return hireSpecialist(o);
 }
 
-// "Do not check INV-104" looks almost the same as "Check INV-104" to a word
-// counter, so a plain rule catches refusals before anything is opened.
-const REFUSAL = /\b(?:don[’']?t|do not|never|no need to|stop|cancel|skip) (?:want (?:you )?to )?(?:check|verif|compar|review|reconcil|match|open|show|look|start|run)/i;
-
 function startCase(o) {
   const invoiceIds = [...new Set(o.request.toUpperCase().match(/\bINV-\d+\b/g))];
   const [invoiceId] = invoiceIds;
-  if (REFUSAL.test(o.request)) return finish('needs_context', 'That reads as a request not to check, so I did nothing. Tell me what to check when you are ready.');
-  if (o.intent.intent === 'unclear') return finish('needs_context', 'I could not tell what you need. Name the invoice and what to check.');
+  if (refusesCheck(o.request)) return finish('needs_context', 'That reads as a request not to check, or not yet, so I opened nothing. Tell me what to check when you are ready.');
+  if (o.intent.intent === 'unclear') return finish('needs_context', 'I could not tell what you need. Name the invoice and what to check, in English.');
   if (!invoiceId) return finish('needs_context', 'Which invoice? Include its number, such as INV-104.');
   if (invoiceIds.length > 1) return finish('needs_context', `One invoice at a time, please. You named ${invoiceIds.join(' and ')}.`);
   if (!('order' in o.records)) return useTool('order.read', 'Open the order the invoice should match');
   if (!('invoice' in o.records)) return useTool('invoice.read', 'Open the invoice in question');
   const { order, invoice } = o.records;
   if (invoice && invoice.id !== invoiceId) return finish('needs_context', `${invoiceId} is not on this desk. The open invoice is ${invoice.id}.`);
-  if (o.intent.intent === 'lookup') return finish('answered', 'Order and invoice opened. Ask for a check against the delivery to get a recommendation.', [order?.id, invoice?.id].filter(Boolean));
+  if (o.intent.intent === 'lookup') return finish('answered', 'Ask for a check against the delivery to get a recommendation.', [order?.id, invoice?.id].filter(Boolean));
   const [problem] = checkOrderInvoice(order, invoice);
   if (problem) return finish('needs_review', problem.message, problem.refs);
   return hireSpecialist(o);

@@ -1,4 +1,5 @@
 // The person's side of the conversation: what to check, and the button that starts it.
+import { StartButton } from './buttons.jsx';
 import { useWide } from './layout.jsx';
 import { caseName } from './Records.jsx';
 
@@ -20,7 +21,7 @@ export function RunPanel({ busy, draft, setDraft, sample, stepMode, setStepMode,
         <p>{caseName(draft.form, sample)}</p>
       </div>
       <div className="ask">
-        <label htmlFor="request">Ask Disha <span lang="hi">दिशा</span></label>
+        <label htmlFor="request">Ask Disha <span lang="hi">दिशा</span> <small>in English</small></label>
         <textarea id="request" rows={1} maxLength={300} value={draft.request} disabled={busy} onKeyDown={submitOnEnter}
           onChange={(e) => setDraft({ ...draft, request: e.target.value.replace(/\s*\n\s*/g, ' ') })} />
       </div>
@@ -30,5 +31,3 @@ export function RunPanel({ busy, draft, setDraft, sample, stepMode, setStepMode,
     </form>
   );
 }
-
-export const StartButton = ({ busy }) => <button type="submit" form="run-form" className="primary" disabled={busy}>{busy ? 'Running…' : 'Start check'}</button>;

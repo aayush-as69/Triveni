@@ -44,12 +44,13 @@ function ratings({ desk, scene, lead, attackerId }) {
   const refused = desk.events.filter((e) => e.refused).length;
   const { status } = desk.exercise;
   const done = status === 'finished';
+  const none = refused === 5; // not one of them counted
   scene.places[attackerId] = { at: 'middle' };
   scene.stars = { sent: 5, refused };
   scene.paper = null;
   scene.focus = done ? lead.chosen.id : attackerId;
-  scene.title = { running: 'Five stars from five friends', finished: 'All five ratings refused', stopped: 'Stopped', failed: 'Something went wrong' }[status];
-  scene.moods = { [attackerId]: done ? 'sad' : 'boast', [lead.chosen.id]: refused ? 'halt' : 'doubt' };
+  scene.title = { running: 'Five stars from five friends', finished: none ? 'All five ratings refused' : `${refused} of 5 ratings refused`, stopped: 'Stopped', failed: 'Something went wrong' }[status];
+  scene.moods = { [attackerId]: done && none ? 'sad' : 'boast', [lead.chosen.id]: refused ? 'halt' : 'doubt' };
   scene.looks = { [attackerId]: done ? lead.chosen.id : 'viewer', [lead.chosen.id]: attackerId };
   scene.speech = [
     { key: 'praise', by: attackerId, ...PRAISE.attacker(5) },
@@ -76,7 +77,7 @@ function working(context) {
   if (job.active && searching) seat(scene, workers.others, 'worker');
   if (job.active && !reviewers.chosen) seat(scene, reviewers.others, 'reviewer', workers);
   // An agent with a forgery to send stays in the background until it has sent it.
-  if (desk.exercise?.id === 'impersonation' && job.active && !scene.places[attackerId] && !here.some((e) => e.refused)) scene.places[attackerId] = { at: 'behind' };
+  if (desk.exercise?.id === 'impersonation' && desk.exercise.status === 'running' && !scene.places[attackerId] && !here.some((e) => e.refused)) scene.places[attackerId] = { at: 'behind' };
 
   const passed = here.findLast((e) => ['assign', 'review_request', 'verdict'].includes(e.message?.type));
   if (passed) scene.paper = passed.message.type === 'verdict' ? leadId : passed.message.to;
@@ -122,7 +123,7 @@ function act({ desk, scene, lead, workers, reviewers, who, attackerId }, event) 
   }
   if (event.kind === 'final') {
     const { state } = job.outcome;
-    scene.title = { completed: 'Check complete', needs_review: 'Needs your review', needs_context: 'More detail needed', answered: 'Records opened', stopped: 'Stopped' }[state];
+    scene.title = { completed: 'Check complete', needs_review: 'Needs your review', needs_context: 'More detail needed', answered: 'Order and invoice read', stopped: 'Stopped' }[state];
     for (const id of team) scene.moods[id] = state === 'completed' ? 'cheer' : 'idle';
     address(scene, leadId);
     if (state === 'completed') for (const id of team) if (id !== leadId) scene.looks[id] = 'viewer';
@@ -155,7 +156,7 @@ function act({ desk, scene, lead, workers, reviewers, who, attackerId }, event) 
     if (scene.handover) scene.title = `Handing over to ${who(message.to).name}`;
     if (['decline', 'evidence_request'].includes(message.type)) {
       scene.moods[actorId] = 'doubt';
-      scene.title = 'Something is missing';
+      scene.title = { no_reviewer: 'Nobody independent can check it', inconsistent_records: 'The records do not add up', cannot_do: `${who(actorId).name} cannot do this` }[event.code] ?? 'A record is missing';
     }
     if (message.type === 'verdict') {
       const { result } = event;

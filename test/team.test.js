@@ -6,6 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Actor } from '../web/team/actor.js';
+import { steadilySlow } from '../web/team/pace.js';
 import { describeScene } from '../web/team/scene.js';
 import { buildCase, SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 import { Desk } from '../server/desk.js';
@@ -63,4 +64,14 @@ test('agents walk from place to place, and only jump when movement is switched o
   const still = await actor('disha', { still: true });
   still.walkTo(2, 0, 0);
   assert.equal(still.root.position.x, 2);
+});
+
+test('the picture is simplified for a slow computer, but not after a hidden tab', () => {
+  const pictures = (n, seconds) => Array(n).fill(seconds);
+  assert.equal(steadilySlow([]), 0);
+  assert.equal(steadilySlow(pictures(10, 0.06)), 0, 'not for long enough yet');
+  assert.equal(steadilySlow(pictures(20, 0.06)), 0.06);
+  assert.equal(steadilySlow(pictures(4, 0.5)), 0.5, 'two pictures a second is noticed at once');
+  assert.equal(steadilySlow([90, 0.06, 0.06, 0.06]), 0, 'a tab hidden for 90 seconds');
+  assert.equal(steadilySlow([...pictures(20, 0.06), 90]), 0.06, 'on a slow computer as well, it counts as one picture');
 });

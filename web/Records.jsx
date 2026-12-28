@@ -1,6 +1,7 @@
 // The four source records, editable, in a drawer beside the stage. Until a check has
 // run, the open box on stage follows the counts. Text stays text until the server reads it.
 import { toForm, toInputs } from './draft.js';
+import { StopButton } from './buttons.jsx';
 
 const EXAMPLES = [
   ['Short and damaged', {}],
@@ -16,7 +17,7 @@ const matching = (forms, form) => forms.findIndex(([, example]) => JSON.stringif
 /** The name of the example on screen, or that the counts are the person's own. */
 export const caseName = (form, sample) => formsFor(sample)[matching(formsFor(sample), form)]?.[0] ?? 'Your own counts';
 
-export function RecordsDrawer({ drawer, ...props }) {
+export function RecordsDrawer({ drawer, busy, act, ...props }) {
   const close = () => drawer.current.close();
   return (
     <dialog ref={drawer} className="drawer" aria-labelledby="records-title" onClick={(e) => { if (e.target === drawer.current) close(); }}>
@@ -25,8 +26,8 @@ export function RecordsDrawer({ drawer, ...props }) {
           <h2 id="records-title">Source records</h2>
           <button type="button" onClick={close}>Close</button>
         </div>
-        <Records {...props} />
-        <button type="submit" form="run-form" className="primary" disabled={props.disabled}>Check this case</button>
+        <Records {...props} disabled={busy} />
+        <div className="drawer-foot">{busy ? <StopButton act={act} /> : <button type="submit" form="run-form" className="primary">Check this case</button>}</div>
       </div>
     </dialog>
   );

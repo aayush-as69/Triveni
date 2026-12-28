@@ -47,7 +47,7 @@ after(async () => {
  * A separate visitor each time, so tabs share only what the server shares. `team` is
  * how the characters are shown: 'still' poses, 'moving', or 'none' without WebGL.
  */
-async function open(t, { width = 1440, height = 900, url = base, clock = false, team = 'none' } = {}) {
+async function open(t, { width = 1440, height = 900, url = base, hash = '', clock = false, without = null, slow = null, team = 'none' } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: team === 'still' ? 'reduce' : 'no-preference' });
   t.after(() => context.close());
   const page = await context.newPage();
@@ -58,8 +58,10 @@ async function open(t, { width = 1440, height = 900, url = base, clock = false, 
   page.on('pageerror', (e) => page.problems.push(String(e)));
   if (team === 'none') await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   if (clock) await page.clock.install(); // before the page loads, so every timer can be frozen
-  await page.goto(url);
-  await page.locator('.stage-title h2').waitFor();
+  if (without) await page.route(without, (route) => route.abort());
+  if (slow) await page.route(slow[0], async (route) => { await slow[1]; await route.continue(); });
+  await page.goto(url + hash);
+  await page.locator(hash ? 'main > section:visible' : '.stage-title h2').waitFor();
   return page;
 }
 const fresh = (t, options, pace = FAST) => {
@@ -97,7 +99,9 @@ const run = async (page, name = 'Start check') => {
   await press(page, name);
   await settled(page);
 };
-const holdAt = async (page, message, words) => {
+/** Waits until the run is held at a handover, after approving the ones named before it. */
+const holdAt = async (page, message, words, approvals = []) => {
+  for (const approval of approvals) await press(page, approval);
   await until(() => desk.network.job?.pending?.message === message, message);
   await saying(page, words);
 };
@@ -132,12 +136,12 @@ const finishJob = async (inputs = {}) => {
 test('a result stays with the records it used, after edits, reloads and in a second tab', async (t) => {
   const page = await fresh(t);
   await run(page);
-  assert.match(await result(page), /₹5,600[^]*₹2,400[^]*JOB-1 used[^]*8 delivered \(GR-104\)/);
+  assert.match(await result(page), /₹5,600[^]*₹2,400[^]*JOB-1 read[^]*8 delivered \(GR-104\)/);
 
   await edit(page, 'Delivered units', '9');
   assert.match(await result(page), /₹5,600[^]*8 delivered[^]*have changed since JOB-1/);
   await run(page, 'Check this case');
-  assert.match(await result(page), /₹6,400[^]*₹1,600[^]*JOB-2 used[^]*9 delivered/);
+  assert.match(await result(page), /₹6,400[^]*₹1,600[^]*JOB-2 read[^]*9 delivered/);
   assert.equal(await changed(page), 0);
 
   await page.reload();
@@ -210,21 +214,83 @@ test('names, scores and words stay readable, apart and inside the stage at every
   }
 });
 
-test('the 3D team is really drawn, and follows a run without errors', async (t) => {
-  const page = await fresh(t, { width: 900, height: 700, team: 'moving' }, SLOW);
+test('the 3D team is really drawn, and drawn again when something happens', async (t) => {
+  const page = await fresh(t, { width: 900, height: 700, team: 'still' }); // nothing moves by itself, so any computer can keep up
   await page.locator('.stage.live').waitFor();
   await page.addStyleTag({ content: '.stage > :not(canvas) { opacity: 0 }' }); // only what the 3D part draws
-  const picture = () => page.locator('.stage canvas').screenshot();
+  const picture = async () => {
+    await calm(page);
+    return page.locator('.stage canvas').screenshot();
+  };
   const first = await picture();
   assert.ok(first.length > 60_000, `the canvas shows more than its background: ${first.length} bytes`);
+  await page.getByLabel('Pause before each handover').check();
   await press(page, 'Start check');
-  await until(() => desk.network.events.some((e) => e.message?.type === 'accept'), 'the first handover');
-  await caption(page, 'Daksh').waitFor();
+  await holdAt(page, 'review_request', 'wants Sakshi to review', ['Hand off to Daksh', 'Send claim to Disha']);
   assert.notDeepEqual(await picture(), first);
-  await press(page, 'Skip ahead');
-  await settled(page);
+  assert.deepEqual(page.problems, []);
+});
+
+test('the moving team follows a whole test without errors', async (t) => {
+  const page = await fresh(t, { width: 900, height: 700, team: 'moving' }, SLOW);
+  await page.locator('.stage.live').waitFor();
+  await run(page, scenario['bad-work']);
+  for (const name of ['Disha', 'Tej', 'Daksh', 'Sakshi']) await caption(page, name).waitFor();
   assert.equal(await headline(page), 'Check complete');
   assert.deepEqual(page.problems, []);
+});
+
+test('a character that loads late joins the others, and nobody waits for it', async (t) => {
+  desk.pace = SLOW;
+  desk.reset();
+  let release;
+  const late = new Promise((resolve) => { release = resolve; });
+  const page = await open(t, { width: 480, height: 640, team: 'moving', slow: ['**/tej-*.glb', late] }); // small, so that it moves even without a graphics card
+  await page.locator('.stage.live').waitFor();
+  await press(page, scenario['bad-work']);
+  await until(() => desk.network.job.assignments.size > 0, 'the invoice handed to Tej');
+  await saying(page, 'could you check this invoice');
+  release();
+  await caption(page, 'Tej').waitFor();
+  assert.equal(await page.locator('.stage.live').count(), 1);
+  desk.stop();
+  assert.deepEqual(page.problems, []);
+});
+
+test('a link straight to another page opens it, whatever the graphics can do', async (t) => {
+  desk.reset();
+  desk.startExercise({ id: 'reviews' });
+  await until(() => !desk.busy, 'the test');
+  const report = `#report-${desk.attempts.reviews.runId}`;
+  for (const team of ['moving', 'still', 'none']) {
+    for (const [hash, heading] of [['#evidence', 'What happened, in order'], ['#replay', 'Trust replay'], [report, 'Test reports']]) {
+      const page = await open(t, { hash, team });
+      const there = () => page.getByRole('heading', { name: heading, exact: true }).waitFor();
+      await there();
+      await page.reload();
+      await there();
+      await goTo(page, 'Workspace');
+      assert.equal(await headline(page), 'All five ratings refused');
+      if (team !== 'none') await page.locator('.stage.live').waitFor();
+      await caption(page, 'Gappu').waitFor();
+      assert.deepEqual(page.problems, [], `${hash}, ${team}`);
+      await page.context().close();
+    }
+  }
+});
+
+test('if the 3D part breaks in the middle, still pictures take over and the check goes on', async (t) => {
+  const page = await fresh(t, { team: 'still' });
+  await page.locator('.stage.live').waitFor();
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { get() { throw new Error('a graphics fault'); } })); // only the 3D part asks for this
+  await run(page);
+  await page.locator('.stage.pictures').waitFor();
+  assert.ok(await caption(page, 'Daksh').locator('img').isVisible());
+  assert.match(await result(page), /₹5,600/);
+
+  const offline = await open(t, { team: 'still', without: '**/*.glb' });
+  await offline.locator('.stage.pictures').waitFor();
+  assert.equal(await headline(offline), 'Check complete');
 });
 
 test('without WebGL, still pictures, names and words are all there', async (t) => {
@@ -313,6 +379,150 @@ test('tabs keep their place in the address, and Back, reload and Stop work on al
   await until(() => desk.network.job.state === 'stopped', 'stopped');
 });
 
+test('a test leaves the person\'s own case alone, and the next check is theirs again', async (t) => {
+  const page = await fresh(t);
+  await edit(page, 'Delivered units', '9');
+  await button(page, 'Close').click();
+  await run(page, scenario['bad-work']);
+  assert.match(await result(page), /₹5,600[^]*This test read the sample records[^]*8 delivered/);
+  assert.equal(await changed(page), 0, 'a test does not claim to be about the draft');
+  await caption(page, 'Daksh').click();
+  await saying(page, 'Available for your own checks');
+  await page.keyboard.press('Escape');
+
+  await run(page, 'Run the next job');
+  assert.match(await result(page), /The next job read the sample records[^]*went to Daksh\. Tej, with a score of 60, was passed over/);
+
+  desk.pace = SLOW;
+  await press(page, scenario['bad-work']);
+  await until(() => desk.network.selections.length > 0, 'Tej hired');
+  await press(page, 'Stop job');
+  await settled(page);
+  assert.doesNotMatch(await result(page), /next job|honest/, 'a stopped test proves nothing');
+
+  desk.pace = FAST;
+  await run(page);
+  assert.match(await result(page), /₹6,400[^]*JOB-1 read[^]*9 delivered[^]*Everyone was honest/);
+  assert.equal(await caption(page, 'Tej').count(), 0, 'nobody from the test stayed behind');
+  assert.deepEqual(page.problems, []);
+});
+
+test('Stop overtakes everything that is slow, and a late answer changes nothing', async (t) => {
+  const page = await fresh(t, {}, SLOW);
+  const held = [];
+  const hold = () => new Promise((resolve) => { held.push(resolve); });
+  await page.route('**/api/state?*', async (route) => {
+    if (held.length || !desk.busy) return route.continue();
+    const old = await route.fetch(); // says that the job is still running
+    await hold();
+    return route.fulfill({ response: old });
+  });
+  await page.route('**/api/hurry?*', async (route) => {
+    await hold();
+    return route.continue();
+  });
+  await press(page, 'Start check');
+  await until(() => held.length === 1, 'an answer being held back');
+  await button(page, 'Skip ahead').click();
+  await until(() => held.length === 2, 'another action on its way');
+  const pressed = Date.now();
+  await press(page, 'Stop job');
+  assert.equal(desk.network.job.state, 'stopped');
+  assert.ok(Date.now() - pressed < 3000, 'Stop waited for neither, not even until they timed out');
+  await settled(page);
+  for (const release of held) release();
+  await sleep(SLOW);
+  assert.equal(await headline(page), 'Stopped');
+  assert.equal(await button(page, 'Stop job').count(), 0);
+  assert.deepEqual(page.problems, []);
+});
+
+test('Stop says that it is on its way until the server has confirmed it', async (t) => {
+  const page = await fresh(t, PHONE, SLOW);
+  let release;
+  await page.route('**/api/stop?*', async (route) => {
+    await new Promise((resolve) => { release = resolve; });
+    await route.continue();
+  });
+  await press(page, 'Start check');
+  await button(page, 'Stop job').click();
+  await button(page, 'Stopping…').waitFor();
+  release();
+  await settled(page);
+  assert.equal(await headline(page), 'Stopped');
+});
+
+test('asking only to see the records says which two were read, and that nothing was checked', async (t) => {
+  const page = await fresh(t);
+  await request(page).fill('Please open the order for INV-104');
+  await run(page);
+  assert.match(await result(page), /Nothing was checked[^]*JOB-1 read: 10 ordered at ₹800 \(PO-104\) and 10 billed at ₹800 \(INV-104\)\. It did not open the receipt or the inspection\. Nothing is paid\./);
+  await request(page).fill('Please do not yet check invoice INV-104 against what the warehouse received');
+  await run(page);
+  assert.match(await result(page), /JOB-2 opened no records\. Nothing is paid\./);
+});
+
+test('on a phone, everybody\'s profile is one tap away, and so is Stop from inside the records', async (t) => {
+  const page = await fresh(t, { width: 320, height: 720 }, SLOW);
+  const everyone = page.getByRole('list', { name: 'Everyone in the network' });
+  assert.deepEqual(await everyone.getByRole('button').allInnerTexts(), ['Disha', 'Daksh', 'Dhruv', 'Samarth', 'Sakshi', 'Dhwani']);
+  assert.ok(await noSideways(page));
+  await everyone.getByRole('button', { name: 'Sakshi' }).click();
+  await page.getByLabel('Available for work').click();
+  await until(() => !desk.state().switches.sakshi, 'Sakshi off');
+  await page.keyboard.press('Escape');
+  assert.equal(await focused(page), 'Sakshi', 'focus goes back to where it was');
+
+  await press(page, 'Start check');
+  await button(page, '4 source records').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Stop job' }).click();
+  await until(() => desk.network.job.state === 'stopped', 'stopped');
+  await button(page, 'Close').click();
+  await settled(page);
+  assert.equal(await page.getByRole('status').innerText(), 'JOB-1: Stopped.', 'a screen reader is told as well');
+});
+
+test('a reset in another tab closes a profile that no longer exists, and the others still open', async (t) => {
+  const page = await fresh(t);
+  const other = await open(t);
+  await run(other, scenario['bad-work']);
+  await settled(page);
+  await caption(page, 'Tej').click();
+  await page.getByRole('dialog').waitFor();
+  await press(other, 'Reset demo');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'workspace', 'focus is not lost');
+  await run(other, scenario['bad-work']);
+  await settled(page);
+  await caption(page, 'Tej').waitFor();
+  assert.equal(await page.getByRole('dialog').count(), 0, 'it does not come back by itself when Tej does');
+  await press(other, 'Reset demo');
+  await saying(page, '₹8,000 billed. Is it right?');
+  for (const name of ['Daksh', 'Sakshi']) {
+    await caption(page, name).click();
+    await page.getByRole('dialog', { name }).waitFor();
+    await page.keyboard.press('Escape');
+  }
+  assert.deepEqual(page.problems, []);
+});
+
+test('a link to one report opens that report, and says so when it is gone', async (t) => {
+  const page = await fresh(t);
+  for (const id of ['impersonation', 'reviews']) await run(page, scenario[id]);
+  const report = `report-${desk.attempts.impersonation.runId}`; // not the latest, so folded unless asked for
+  for (const size of [PHONE, {}]) {
+    const visitor = await open(t, { hash: `#${report}`, ...size });
+    for (const again of [false, true]) {
+      if (again) await visitor.reload();
+      await visitor.waitForFunction((id) => document.activeElement.id === id && document.activeElement.open, report);
+      const { y } = await visitor.locator(`#${report}`).boundingBox();
+      assert.ok(y >= 0 && y < (size.height ?? 900) - 100, `in sight: ${y}`);
+    }
+  }
+  const late = await open(t, { hash: '#report-gone' });
+  await saying(late, 'That report is no longer here');
+});
+
 test('stopping a rerun removes the earlier pass from the page and the download', async (t) => {
   const page = await fresh(t);
   await run(page, scenario['bad-work']);
@@ -327,7 +537,7 @@ test('stopping a rerun removes the earlier pass from the page and the download',
   const [download] = await Promise.all([page.waitForEvent('download'), link(page, 'Export evidence').click()]);
   const file = JSON.parse(await readFile(await download.path(), 'utf8'));
   assert.deepEqual(file.attempts.map((a) => [a.id, a.status, a.report]), [['bad-work', 'stopped', null]]);
-  assert.equal(file.networks[0].jobs[0].state, 'stopped');
+  assert.equal(file.networks.find((n) => n.networkId === file.attempts[0].networkId).jobs[0].state, 'stopped');
 });
 
 test('fake reviews can be stopped too', async (t) => {
@@ -408,6 +618,7 @@ test('every handover waits, Stop never moves, and Reset restores the defaults', 
   }
   await settled(page);
   assert.match(await result(page), /₹5,600/);
+  assert.equal(await page.getByRole('status').innerText(), 'JOB-1: ₹5,600 eligible, ₹2,400 on hold.', 'a screen reader hears the result');
 
   desk.pace = SLOW;
   await press(page, 'Reset demo');
@@ -426,14 +637,14 @@ test('a failed action is announced in sight, keeps the old result, and clears on
   const page = await fresh(t, PHONE);
   await run(page);
   await edit(page, 'Delivered units', '9');
-  await page.route('**/api/job', (route) => route.abort());
+  await page.route('**/api/job?*', (route) => route.abort());
   await button(page, 'Check this case').click();
   const alert = page.getByRole('alert');
   await alert.waitFor();
   const { y, height } = await alert.boundingBox();
   assert.ok(y >= 0 && y + height <= 844, 'visible without scrolling');
   assert.match(await result(page), /₹5,600[^]*8 delivered[^]*have changed since JOB-1/);
-  await page.unroute('**/api/job');
+  await page.unroute('**/api/job?*');
   await run(page);
   assert.equal(await alert.count(), 0);
   assert.match(await result(page), /₹6,400/);
@@ -478,7 +689,9 @@ test('events are grouped by job, newest first, and every one can be reached', as
   const shown = () => page.locator('.events li:visible').count();
   assert.equal(await shown(), 8);
   await button(page, 'Show all 21 events').click();
+  assert.equal(await page.locator('.events details li').count(), 0, 'earlier jobs cost nothing until they are opened');
   await page.locator('.events summary', { hasText: 'JOB-1' }).click();
+  await page.locator('.events details li').first().waitFor();
   assert.equal(await shown(), desk.network.events.length);
 });
 

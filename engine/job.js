@@ -27,6 +27,7 @@ export class Job {
     this.assignments = new Map();
     this.memories = new Map([[requesterId, freshMemory()]]);
     this.failedWorkers = [];
+    this.opened = new Set(); // the kinds of record somebody asked for, found or not
     this.pending = null;
     this.verified = null;
     this.outcome = null;
@@ -45,10 +46,10 @@ export class Job {
     this.log(this.turnId, 'Job started', this.request);
     let beat = 1;
     for (let n = 0; n < MAX_ACTIONS && this.active; n += 1) {
-      await Promise.race([this.network.pause(beat), this.ended]);
-      if (!this.active) break;
       const actorId = this.turnId;
       try {
+        await Promise.race([this.network.pause(beat), this.ended]);
+        if (!this.active) break;
         const action = await this.ask(actorId);
         if (!this.active) break; // the job ended while the agent was thinking
         this.turnId = await this.perform(actorId, action);
@@ -104,6 +105,7 @@ export class Job {
       this.log(actorId, `Used ${tool}`, `${why}. Predicted “${intent}” at ${Math.round(confidence * 100)}% similarity${abstained ? ', below the threshold' : ''}.`, { tool, intent: result.value });
     } else {
       memory.records[result.kind] = result.value;
+      this.opened.add(result.kind);
       this.log(actorId, `Used ${tool}`, result.value ? why : `No ${result.kind} record exists`, { tool, refs: result.value ? [result.value.id] : [], tone: result.value ? 'plain' : 'held' });
     }
     return actorId;
@@ -177,7 +179,7 @@ export class Job {
     const reason = payload.reason
       ?? (type === 'claim' ? `${payload.acceptedUnits} units usable, citing ${payload.refs.join(' and ')}` : null)
       ?? payload.task ?? 'Signature, recipient and step verified';
-    this.log(from, `${label(type)} → ${this.nameOf(to)}`, reason, { tone, message: { type, from, to }, ...(payload.result && { result: payload.result }), refs: payload.refs ?? [] });
+    this.log(from, `${label(type)} → ${this.nameOf(to)}`, reason, { tone, message: { type, from, to }, ...(payload.result && { result: payload.result }), ...(payload.code && { code: payload.code }), refs: payload.refs ?? [] });
     this.memories.get(from)?.sent.push(type);
 
     if (type === 'claim') assignment.claim = frozenCopy(payload);
@@ -254,7 +256,7 @@ export class Job {
 
   close(state, reason, refs = []) {
     this.end({ state, reason, refs, recommendation: state === 'completed' ? this.verified : null });
-    const titles = { completed: 'Recommendation issued', needs_review: 'Needs review', needs_context: 'More detail needed', answered: 'Records opened' };
+    const titles = { completed: 'Recommendation issued', needs_review: 'Needs review', needs_context: 'More detail needed', answered: 'Records read' };
     this.log(this.requesterId, titles[state], reason, { tone: state === 'completed' ? 'verified' : 'held', refs, kind: 'final' });
   }
 
@@ -328,10 +330,10 @@ export class Job {
   }
 
   view() {
-    const { id, request, stepMode, records, outcome, replay, failedWorkers } = this;
+    const { id, request, stepMode, records, outcome, replay, failedWorkers, opened } = this;
     // An exercise that uses the holds itself is not waiting for a person.
     const pending = this.onHold ? null : this.pending;
     const state = this.state === 'paused' && !pending ? 'running' : this.state;
-    return { id, request, state, active: this.active, turnId: this.active ? this.turnId : null, stepMode, records, pending, outcome, replay, failedWorkers: [...failedWorkers], assignments: [...this.assignments.values()].map((a) => ({ ...a })) };
+    return { id, request, state, active: this.active, turnId: this.active ? this.turnId : null, stepMode, records, pending, outcome, replay, failedWorkers: [...failedWorkers], opened: [...opened], assignments: [...this.assignments.values()].map((a) => ({ ...a })) };
   }
 }

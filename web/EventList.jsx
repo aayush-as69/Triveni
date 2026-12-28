@@ -19,17 +19,23 @@ export function EventList({ events }) {
       <h2 id="events-title">What happened, in order</h2>
       {groups.length === 0 && <p className="empty">No events yet. Every decision, message and score change will be listed here.</p>}
       {current && <Current key={current.events[0].seq} group={current} />}
-      {newestFirst.map((group) => (
-        <details key={group.events[0].seq}>
-          <summary>{nameGroup(group)} <span className="hint">{group.events.length} events. {group.events.findLast((e) => e.kind === 'final')?.action}</span></summary>
-          <Events events={group.events} />
-        </details>
-      ))}
+      {newestFirst.map((group) => <Earlier key={group.events[0].seq} group={group} />)}
     </section>
   );
 }
 
 const nameGroup = ({ id }) => id ?? 'Without a job';
+
+/** Its rows are only made when somebody opens it, so a long session stays quick. */
+function Earlier({ group }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{nameGroup(group)} <span className="hint">{group.events.length} events. {group.events.findLast((e) => e.kind === 'final')?.action}</span></summary>
+      {open && <Events events={group.events} />}
+    </details>
+  );
+}
 
 function Current({ group }) {
   const [all, setAll] = useState(false);

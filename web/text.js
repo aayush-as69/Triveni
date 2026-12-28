@@ -18,14 +18,20 @@ export function messageText({ actorId, message, to, payload }, agents) {
 
 export const sentence = (text) => (/[.?!]$/.test(text) ? text : `${text}.`);
 
-/** Each fact a job used, next to the record it came from. */
-export function recordFacts({ order, invoice, receipt, inspection }) {
+export const listed = (words, and = 'and') => words.map((word, i) => (i === 0 ? '' : i === words.length - 1 ? ` ${and} ` : ', ') + word).join('');
+
+const RECORDS = { order: 'the order', invoice: 'the invoice', receipt: 'the receipt', inspection: 'the inspection' };
+
+/** What a job really read, each fact next to the record it came from, and what it left closed. */
+export function whatWasRead({ records: { order, invoice, receipt, inspection }, opened }) {
   const count = (units, word) => (units === null ? `an unreadable number ${word}` : `${units} ${word}`);
   const price = (paise) => (paise === null ? 'an unreadable price' : rupees(paise));
-  return [
-    `${count(order.units, 'ordered')} at ${price(order.unitPricePaise)} (${order.id})`,
-    `${count(invoice.units, 'billed')} at ${price(invoice.unitPricePaise)} (${invoice.id})`,
-    receipt ? `${count(receipt.deliveredUnits, 'delivered')} (${receipt.id})` : 'no goods receipt',
-    inspection ? `${count(inspection.damagedUnits, 'damaged')} (${inspection.id})` : 'no inspection record',
-  ];
+  const facts = {
+    order: `${count(order.units, 'ordered')} at ${price(order.unitPricePaise)} (${order.id})`,
+    invoice: `${count(invoice.units, 'billed')} at ${price(invoice.unitPricePaise)} (${invoice.id})`,
+    receipt: receipt ? `${count(receipt.deliveredUnits, 'delivered')} (${receipt.id})` : 'no goods receipt',
+    inspection: inspection ? `${count(inspection.damagedUnits, 'damaged')} (${inspection.id})` : 'no inspection record',
+  };
+  const kinds = Object.keys(RECORDS);
+  return { facts: kinds.filter((k) => opened.includes(k)).map((k) => facts[k]), closed: kinds.filter((k) => !opened.includes(k)).map((k) => RECORDS[k]) };
 }

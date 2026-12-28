@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Desk } from '../server/desk.js';
 import { createApp } from '../server/app.js';
@@ -10,9 +13,9 @@ import { SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 const request = SAMPLE_REQUEST;
 const withInputs = (change) => ({ request, inputs: { ...SAMPLE_INPUTS, ...change } });
 
-async function serve(t, pace = 0) {
+async function serve(t, pace = 0, distFolder = '/nonexistent') {
   const desk = new Desk({ pace });
-  const app = createApp({ desk, distFolder: '/nonexistent' });
+  const app = createApp({ desk, distFolder });
   app.listen(0, '127.0.0.1');
   await once(app, 'listening');
   t.after(() => app.close());
@@ -132,8 +135,7 @@ test('a stopped rerun never shows or exports the earlier pass as its own', async
   assert.notEqual(now.runId, passed.runId);
 
   const file = await get('/api/export');
-  assert.equal(file.format, 2);
-  assert.equal(file.networks.length, 3);
+  assert.deepEqual([file.format, file.networks.length], [3, 4], 'the person\'s own network and one for each test');
   const network = (id) => file.networks.find((n) => n.networkId === file.attempts.find((a) => a.id === id).networkId);
   assert.equal(network('bad-work').jobs[0].state, 'stopped');
   assert.equal(network('impersonation').jobs[0].state, 'completed');
@@ -141,18 +143,70 @@ test('a stopped rerun never shows or exports the earlier pass as its own', async
   assert.doesNotMatch(JSON.stringify(file), /PRIVATE|privateKey/i);
 });
 
-test('starting an attack never drops the person\'s own case from the download', async (t) => {
-  const { get, post, settle } = await serve(t);
-  await post('/api/job', withInputs({ deliveredUnits: 9 }));
-  const own = (await settle()).networkId;
-  for (const id of ['bad-work', 'reviews', 'bad-work']) {
-    await post('/api/exercise', { id });
-    await settle();
+test('a test never touches the person\'s own agents, scores, settings or history', async (t) => {
+  for (const id of ['impersonation', 'reviews', 'bad-work']) {
+    for (const stopEarly of [false, true]) {
+      const name = `${id}${stopEarly ? ', stopped early' : ''}`;
+      const { get, post, settle, until } = await serve(t, stopEarly ? 10 : 0);
+      await post('/api/job', withInputs({ deliveredUnits: 9 }));
+      const before = await settle();
+      await post('/api/availability', { id: 'daksh', available: false });
+      await post('/api/exercise', { id });
+      if (stopEarly) {
+        await until((s) => s.events.length > 2);
+        await post('/api/stop');
+      }
+      await settle();
+      await post('/api/availability', { id: 'dhwani', available: false }); // with the test still on screen
+      const during = await get();
+      assert.notEqual(during.networkId, before.networkId, name);
+      assert.ok(during.agents.every((a) => a.available), `${name}: a test starts with everybody, and keeps them`);
+      assert.deepEqual([during.switches.daksh, during.switches.dhwani, during.switches.sakshi], [false, false, true], `${name}: the person's own switches`);
+      assert.equal(during.ownCase.records.receipt.deliveredUnits, 9, `${name}: and so is what they asked for`);
+
+      await post('/api/job', withInputs({ deliveredUnits: 9 }));
+      const after = await settle();
+      assert.equal(after.networkId, before.networkId, name);
+      assert.deepEqual([after.job.id, after.job.state, after.exercise], ['JOB-2', 'completed', null], name);
+      assert.deepEqual(after.agents.map((a) => a.id), before.agents.map((a) => a.id), `${name}: nobody stayed behind`);
+      assert.deepEqual(after.agents.filter((a) => !a.available).map((a) => a.id), ['daksh', 'dhwani'], name);
+      assert.deepEqual(after.job.assignments.map((a) => a.assigneeId), ['dhruv', 'sakshi'], `${name}: Daksh is still off`);
+
+      const file = await get('/api/export');
+      const jobsIn = (networkId) => file.networks.find((n) => n.networkId === networkId).jobs.length;
+      assert.equal(jobsIn(file.ownNetworkId), 2, name);
+      assert.equal(jobsIn(file.attempts[0].networkId), id === 'reviews' ? 0 : 1, `${name}: the test keeps only its own job`);
+      await post('/api/reset');
+      assert.equal((await get('/api/export')).networks.length, 1, 'Reset clears it');
+    }
   }
-  const kept = (await get('/api/export')).networks.find((n) => n.networkId === own);
-  assert.equal(kept.jobs[0].records.receipt.deliveredUnits, 9);
-  await post('/api/reset');
-  assert.equal((await get('/api/export')).networks.length, 1, 'Reset clears it');
+});
+
+test('the next job after a test runs where the test left its mark, and only when asked for', async (t) => {
+  const { get, post, settle } = await serve(t);
+  assert.equal((await post('/api/next')).status, 409, 'no test yet');
+  await post('/api/job', { request });
+  const own = await settle();
+  assert.equal((await post('/api/next')).status, 409, 'an ordinary check is not a test');
+
+  await post('/api/exercise', { id: 'bad-work' });
+  const tested = await settle();
+  assert.equal((await post('/api/next')).status, 200);
+  const next = await settle();
+  assert.deepEqual([next.networkId, next.job.id, next.job.assignments[0].assigneeId], [tested.networkId, 'JOB-2', 'daksh']);
+  assert.equal(next.attempts['bad-work'].report.jobId, 'JOB-1', 'the report stays about the test');
+  await post('/api/job', { request });
+  assert.deepEqual([(await settle()).networkId, (await get()).job.id], [own.networkId, 'JOB-2']);
+  assert.equal((await post('/api/next')).status, 409, 'and it is over once the person moves on');
+});
+
+test('a stopped test has no next job', async (t) => {
+  const { post, until } = await serve(t, 10);
+  await post('/api/exercise', { id: 'bad-work' });
+  await until((s) => s.events.length > 2);
+  assert.equal((await post('/api/next')).status, 409, 'nor does a running one');
+  await post('/api/stop');
+  assert.equal((await post('/api/next')).status, 409);
 });
 
 test('proceed releases only the handover the person was shown', async (t) => {
@@ -201,7 +255,7 @@ test('bad requests get a clear answer and never stop the server', async (t) => {
   assert.equal(await status(send('/api/stop', sized(10_001))), 413);
 
   assert.equal(await raw('GET // HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'), 400);
-  assert.equal(await raw('GET /%E0%A4%A HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'), 404);
+  assert.equal(await raw('GET /%E0%A4%A HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'), 400);
 
   assert.equal(await status(post('/api/job', { request })), 200);
   assert.equal(await status(post('/api/job', { request })), 409);
@@ -245,6 +299,50 @@ test('an idle answer stays small however many jobs came before', async (t) => {
   await work(99);
   assert.ok(size() < afterOne + 500, `${afterOne} then ${size()} bytes`);
   assert.equal(desk.evidence().networks[0].jobs.length, 100, 'the export still has everything');
+});
+
+test('an action answers with what is new, not with the whole history', async (t) => {
+  const { desk, post } = await serve(t);
+  for (let n = 0; n < 30; n += 1) {
+    desk.startJob({ request });
+    await desk.network.job.done;
+  }
+  const { length } = desk.network.events;
+  const answer = async (path) => (await (await post(path)).json()).events.length;
+  assert.equal(await answer(`/api/hurry?network=${desk.network.id}&since=${length - 2}`), 2);
+  assert.equal(await answer(`/api/hurry?network=${desk.network.id}&since=${length}`), 0);
+  assert.equal(await answer('/api/hurry?network=another&since=5'), length, 'a page that knows another network gets everything');
+});
+
+test('answers are numbered, so a page can tell which of two is newer', async (t) => {
+  const { base, post } = await serve(t);
+  const numberOf = (response) => Number(response.headers.get('x-answer'));
+  const numbers = [numberOf(await fetch(`${base}/api/state`)), numberOf(await post('/api/reset')), numberOf(await fetch(`${base}/api/state`))];
+  assert.ok(numbers[0] > 0 && numbers[0] < numbers[1] && numbers[1] < numbers[2], numbers.join());
+});
+
+test('built files are kept by the browser, the page itself is asked for again, and a missing file is a 404', async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), 'triveni-'));
+  t.after(() => rm(folder, { recursive: true }));
+  await mkdir(join(folder, 'assets'));
+  await writeFile(join(folder, 'index.html'), '<!doctype html>');
+  await writeFile(join(folder, 'assets', 'index-a1b2.js'), '');
+  const { base } = await serve(t, 0, folder);
+  const cacheOf = async (path) => (await fetch(base + path)).headers.get('cache-control');
+  assert.equal(await cacheOf('/'), 'no-cache');
+  assert.match(await cacheOf('/assets/index-a1b2.js'), /immutable/);
+  assert.equal(await cacheOf('/api/state'), 'no-store');
+  for (const path of ['/nope.js', '/assets', '/assets/index-a1b2.js/more', '/%00', '/..%2f..%2fpackage.json']) assert.equal((await fetch(base + path)).status, 404, path);
+  const { headers } = await fetch(base);
+  assert.deepEqual([headers.get('x-content-type-options'), headers.get('content-security-policy')], ['nosniff', "frame-ancestors 'none'"]);
+});
+
+test('a fault on the server is not passed off as a missing page', async (t) => {
+  const log = t.mock.method(console, 'error', () => {});
+  const { base } = await serve(t, 0, null); // no folder to read from
+  const answer = await fetch(base);
+  assert.deepEqual([answer.status, (await answer.json()).error], [500, 'Something went wrong on the local server.']);
+  assert.equal(log.mock.callCount(), 1, 'and the terminal says what it was');
 });
 
 test('skipping ahead drops the pauses, not the checks, and only for the run on screen', async (t) => {

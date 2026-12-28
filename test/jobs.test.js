@@ -50,25 +50,45 @@ test('requests: unknown text, no invoice, wrong invoice and lookup', async () =>
   assert.equal(await ask('Please open the order for INV-104'), 'answered');
 });
 
-test('requests that refuse, or name two invoices, are questions and not jobs', async () => {
-  const ask = async (request) => {
-    const network = new Network();
-    const job = await network.startJob({ request, records: buildCase() }).done;
-    assert.equal(verifiedEntries(network), 0);
-    return job.state;
-  };
-  for (const request of [
-    'Do not check invoice INV-104 against what the warehouse received', 'Don’t verify the INV-104 amount against the delivery',
-    'I do not want you to check INV-104 against the delivery', 'Stop checking the invoice INV-104 against the warehouse',
-    'Check invoices INV-104 and INV-205 against the delivery', 'Check invoices INV-205 and INV-104 against the delivery',
-  ]) assert.equal(await ask(request), 'needs_context', request);
+test('a request that names two invoices is a question, and naming one twice is not', async () => {
+  const ask = async (request) => (await new Network().startJob({ request, records: buildCase() }).done).state;
+  assert.equal(await ask('Check invoices INV-104 and INV-205 against the delivery'), 'needs_context');
+  assert.equal(await ask('Check invoices INV-205 and INV-104 against the delivery'), 'needs_context');
+  assert.equal(await ask('Check invoice INV-104 against the delivery. INV-104 is urgent.'), 'completed');
+});
 
-  const run = async (request) => (await new Network().startJob({ request, records: buildCase() }).done).state;
-  for (const request of [
-    'Check invoice INV-104 against the delivery. INV-104 is urgent.',
-    'Were we overcharged on INV-104 for units that did not arrive?',
-    'Do not pay until you check invoice INV-104 against what the warehouse received',
-  ]) assert.equal(await run(request), 'completed', request);
+test('a job remembers which records were really opened, and not only which exist', async () => {
+  const opened = async (request, inputs, off = []) => {
+    const network = new Network();
+    for (const id of off) network.registry.setAvailable(id, false);
+    return (await network.startJob({ request, records: buildCase(inputs) }).done).view().opened;
+  };
+  const all = ['order', 'invoice', 'receipt', 'inspection'];
+  assert.deepEqual(await opened(SAMPLE_REQUEST), all);
+  assert.deepEqual(await opened(SAMPLE_REQUEST, { inspectionMissing: true }), all, 'somebody looked for the missing one');
+  assert.deepEqual(await opened('Please open the order for INV-104'), ['order', 'invoice']);
+  assert.deepEqual(await opened(SAMPLE_REQUEST, {}, ['daksh', 'dhruv']), ['order', 'invoice']);
+  assert.deepEqual(await opened('Order lunch for the team'), []);
+});
+
+test('work that is given back says why, in a form the page can use', async () => {
+  const reasonFor = async (inputs, off = []) => {
+    const network = new Network();
+    for (const id of off) network.registry.setAvailable(id, false);
+    await runCase(network, inputs);
+    return network.events.find((e) => e.message?.type === 'decline')?.code;
+  };
+  assert.equal(await reasonFor({}, ['sakshi']), 'no_reviewer');
+  assert.equal(await reasonFor({ deliveredUnits: 12, damagedUnits: 0 }), 'inconsistent_records');
+});
+
+test('a pause that breaks ends the job instead of leaving it hanging', async () => {
+  const network = new Network({ pace: 1 });
+  const job = start(network);
+  network.rush = { signal: 'broken' }; // the timer refuses this
+  await job.done;
+  assert.deepEqual([job.active, job.state, job.outcome.recommendation], [false, 'needs_review', null]);
+  assert.equal(verifiedEntries(network), 0);
 });
 
 test('turning Sakshi off stops the job, turning Daksh off as well lets Dhruv and Dhwani finish it', async () => {

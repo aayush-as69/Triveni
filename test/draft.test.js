@@ -27,21 +27,21 @@ test('a form shows exactly the inputs it came from', () => {
   assert.equal(toForm({ ...SAMPLE_INPUTS, deliveredUnits: null }).deliveredUnits, '');
 });
 
-test('a page opened on an existing job starts from that job', () => {
+test('a page starts from the last case the person ran, or from the sample', () => {
   const job = jobWith({ deliveredUnits: 9 }, 'Verify the INV-104 amount against the delivery');
-  const draft = firstDraft({ job, defaults });
+  const draft = firstDraft({ ownCase: job, defaults });
   assert.deepEqual([draft.form.deliveredUnits, draft.request], ['9', job.request]);
   assert.equal(matchesJob(draft, job), true);
-  assert.deepEqual(firstDraft({ job: null, defaults }).form, toForm(SAMPLE_INPUTS));
+  assert.deepEqual(firstDraft({ ownCase: null, defaults }).form, toForm(SAMPLE_INPUTS));
 });
 
 test('any change to the request or the records means the result no longer matches', () => {
   const job = jobWith();
-  const draft = firstDraft({ job, defaults });
+  const draft = firstDraft({ ownCase: job, defaults });
   assert.equal(matchesJob({ ...draft, request: `${draft.request} Please.` }, job), false);
   for (const change of [{ deliveredUnits: '9' }, { damagedUnits: '' }, { invoicePricePaise: '800.01' }, { inspectionMissing: true }]) {
     assert.equal(matchesJob({ ...draft, form: { ...draft.form, ...change } }, job), false, JSON.stringify(change));
   }
   const missing = jobWith({ receiptMissing: true });
-  assert.equal(matchesJob(firstDraft({ job: missing, defaults }), missing), true);
+  assert.equal(matchesJob(firstDraft({ ownCase: missing, defaults }), missing), true);
 });

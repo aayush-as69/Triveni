@@ -1,7 +1,8 @@
 // What came out of the check, and the headline above the stage.
 import { rupees } from '../engine/case.js';
+import { useWide } from './layout.jsx';
 import { portrait } from './team/Stage.jsx';
-import { messageText, nameOf, recordFacts, sentence } from './text.js';
+import { listed, messageText, nameOf, sentence, whatWasRead } from './text.js';
 
 /** One headline for the moment, with the engine's own reason under it. */
 export function StageTitle({ desk, scene }) {
@@ -19,8 +20,18 @@ export function StageTitle({ desk, scene }) {
   );
 }
 
-/** Candidates who did not get the work, and why. */
-export function PassedOver({ scene, desk: { selections }, onSelect }) {
+/** On a phone, everybody, because the stage has room for one. Elsewhere, those who were passed over, and why. */
+export function Others({ scene, desk: { agents, selections }, onSelect }) {
+  const wide = useWide();
+  if (!wide) {
+    return (
+      <ul className="roster" aria-label="Everyone in the network">
+        {agents.filter(({ id }) => portrait(id)).map(({ id, name }) => (
+          <li key={id}><button type="button" onClick={() => onSelect(id)}><img src={portrait(id)} alt="" width="44" height="44" />{name}</button></li>
+        ))}
+      </ul>
+    );
+  }
   const others = scene.captions.filter((c) => !c.place && c.note);
   if (selections.length < 2 || others.length === 0) return null;
   return (
@@ -32,15 +43,15 @@ export function PassedOver({ scene, desk: { selections }, onSelect }) {
   );
 }
 
-export function Result({ desk, stale }) {
+export function Result({ desk, stale, onNext }) {
   const { job, busy } = desk;
   const result = job?.outcome?.recommendation;
   return (
     <section className="result" aria-label="Decision">
       {result ? <Split result={result} /> : <p className="empty">{waitingText(desk)}</p>}
-      {job && <Basis job={job} />}
+      {job && <Basis desk={desk} />}
       {stale && <p className="strip held">The request or records have changed since {job.id}. Start the check again to use them.</p>}
-      {!busy && !stale && <Story desk={desk} />}
+      {!busy && !stale && <Story desk={desk} onNext={onNext} />}
     </section>
   );
 }
@@ -83,36 +94,64 @@ function Units({ eligibleUnits, missingUnits, damagedUnits, billedUnits }) {
   );
 }
 
-/** The records this job used, whatever the drawer says now. */
-function Basis({ job }) {
-  const facts = recordFacts(job.records);
+/** The report of the test on screen, and whether a further job has run in its network since. */
+function finishedTest({ job, exercise, attempts }) {
+  const report = exercise?.status === 'finished' ? attempts[exercise.id].report : null;
+  return { report, further: Boolean(report && job && job.id !== report.jobId) };
+}
+
+/** The records this job really opened, whatever the drawer says now. */
+function Basis({ desk }) {
+  const { job, exercise } = desk;
+  const { facts, closed } = whatWasRead(job);
+  const name = !exercise ? job.id : finishedTest(desk).further ? 'The next job' : 'This test';
+  if (!facts.length) return <p className="basis">{name} {job.active ? 'has not opened a record yet' : 'opened no records'}. Nothing is paid.</p>;
   return (
     <p className="basis">
-      {job.id} {job.active ? 'is using' : 'used'} these records: {facts.map((fact, i) => <span key={fact}>{i > 0 && (i === facts.length - 1 ? ' and ' : ', ')}<span className="fact">{fact}</span></span>)}. Nothing is paid.
+      {name} {job.active ? 'has read' : 'read'}{exercise ? ' the sample records' : ''}: {facts.map((fact, i) => <span key={fact}>{i > 0 && (i === facts.length - 1 ? ' and ' : ', ')}<span className="fact">{fact}</span></span>)}.
+      {!job.active && closed.length > 0 && ` It did not open ${listed(closed, 'or')}.`} Nothing is paid.
     </p>
   );
 }
 
-/** The one-line outcome of a test scenario, or a pointer to the evidence. */
-function Story({ desk: { job, exercise, attempts, agents } }) {
-  const attempt = exercise?.status === 'finished' ? attempts[exercise.id] : null;
-  if (attempt) {
-    const { report } = attempt;
+/** One line on how it ended, with where to look and what to try next. */
+function Story({ desk, onNext }) {
+  const { job, exercise, agents } = desk;
+  const { report, further } = finishedTest(desk);
+  if (report && !further) {
     const before = job?.replay?.before.winnerId;
     const after = job?.replay?.after.winnerId;
     return (
       <p className={`strip ${report.passed ? 'good' : 'bad'}`}>
         <span><strong>{report.title}: {report.passed ? 'contained' : 'not contained'}.</strong> {report.response}</span>
         {before !== after && <a href="#replay">Compare {nameOf(agents, before)} and {nameOf(agents, after)}</a>}
-        <a href={`#report-${attempt.runId}`}>View evidence</a>
+        <button type="button" className="link" onClick={onNext}>Run the next job</button>
+        <a href={`#report-${desk.attempts[exercise.id].runId}`}>View evidence</a>
       </p>
     );
   }
   if (!job) return null;
   return (
     <p className="strip good">
-      <span>{job.state === 'completed' ? 'Everyone was honest this time. Try a test scenario to see what happens when one of them is not.' : 'Every step is on record.'}</span>
+      <span>{further ? whoGotIt(desk) : summary(desk)}</span>
       <a href="#evidence">View evidence</a>
     </p>
   );
+}
+
+/** What the network learned from a test: who the next job went to, and who it passed over. */
+function whoGotIt({ job, exercise, exercises, agents, selections }) {
+  const { id, name, standing } = agents.find((a) => a.id === exercises.find((e) => e.id === exercise.id).actor);
+  const hired = selections.find((s) => s.query.skill === 'receiving')?.winnerId;
+  if (!hired) return `${job.id} ended before anyone was chosen.`;
+  if (hired === id) return `The next job went to ${name} again.`;
+  return `The next job went to ${nameOf(agents, hired)}. ${name}, with a score of ${standing.receiving.score}, was passed over.`;
+}
+
+function summary({ job, agents }) {
+  if (job.state !== 'completed') return 'Every step is on record.';
+  const wrong = job.assignments.filter((a) => a.result === 'failure').map((a) => nameOf(agents, a.assigneeId));
+  return wrong.length > 0
+    ? `${listed(wrong)} got it wrong, and somebody else finished the job.`
+    : 'Everyone was honest this time. Try a test scenario to see what happens when one of them is not.';
 }

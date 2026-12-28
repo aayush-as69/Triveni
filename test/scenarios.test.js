@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareScenario, SCENARIOS } from '../engine/scenarios.js';
+import { execFile } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 const run = async (id) => {
   const { network, run: go } = prepareScenario(id);
@@ -54,6 +56,23 @@ test('the bad-work report describes what was measured under either penalty', asy
   const effect = async (failure) => (await prepareScenario('bad-work', { rules: { failure } }).run()).effect;
   assert.match(await effect(20), /Tej loses 20 and is now at 60\..*a fresh job would go to Daksh\./);
   assert.match(await effect(5), /Tej loses 5 and is now at 75\..*a fresh job would go to Tej\./);
+});
+
+test('every penalty is judged fairly: too small is reported, and a score never goes below zero', async () => {
+  for (const [failure, left] of [[0, 80], [5, 75], [10, 70], [11, 69], [20, 60], [80, 0], [81, 0], [90, 0], [999, 0]]) {
+    const { network, run: go } = prepareScenario('bad-work', { rules: { failure } });
+    const wrong = (await go()).checks.filter((c) => !c.pass).map((c) => c.label);
+    assert.equal(network.ledger.standing('tej', 'receiving').score, left, `score at ${failure}`);
+    assert.deepEqual(wrong, failure > 10 ? [] : ['Straight after the failure, a fresh job goes to'], `checks at ${failure}`);
+  }
+});
+
+test('the command line says by its exit code whether an attack was contained', async () => {
+  const cli = fileURLToPath(new URL('../cli/run.js', import.meta.url));
+  const exit = (penalty) => new Promise((done) => {
+    execFile(process.execPath, [cli, 'bad-work', `--failure-penalty=${penalty}`], (error) => done(error?.code ?? 0));
+  });
+  assert.deepEqual(await Promise.all([20, 90, 5, 1000, 'x'].map(exit)), [0, 0, 1, 2, 2]);
 });
 
 test('at a penalty of 5, Tej even wins the next real job on a tie', async () => {

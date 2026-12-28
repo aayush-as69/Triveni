@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describeLanes } from '../web/network.js';
+import { whatWasRead } from '../web/text.js';
 import { Desk } from '../server/desk.js';
-import { SAMPLE_REQUEST } from '../engine/case.js';
+import { SAMPLE_INPUTS, SAMPLE_REQUEST } from '../engine/case.js';
 
 const settled = async (desk) => {
   while (desk.busy) await sleep(1);
@@ -54,4 +55,20 @@ test('while a job runs, the notes show whose turn it is and who is waiting', asy
   desk.startJob({ request: SAMPLE_REQUEST });
   assert.equal(describeLanes(desk.state())[0].chosen.note, 'Working now');
   desk.stop();
+});
+
+test('the page lists the records a job opened, and names the ones it did not', async () => {
+  const read = async (change) => {
+    const desk = new Desk({ pace: 0 });
+    for (const id of change.off ?? []) desk.setAvailable({ id, available: false });
+    desk.startJob({ request: change.request ?? SAMPLE_REQUEST, inputs: { ...SAMPLE_INPUTS, ...change.inputs } });
+    await settled(desk);
+    return whatWasRead(desk.state().job);
+  };
+  const [order, invoice] = ['10 ordered at ₹800 (PO-104)', '10 billed at ₹800 (INV-104)'];
+  assert.deepEqual(await read({}), { facts: [order, invoice, '8 delivered (GR-104)', '1 damaged (QC-104)'], closed: [] });
+  assert.deepEqual(await read({ request: 'Please open the order for INV-104' }), { facts: [order, invoice], closed: ['the receipt', 'the inspection'] });
+  assert.deepEqual((await read({ request: 'Do not check INV-104' })).facts, []);
+  assert.deepEqual((await read({ inputs: { inspectionMissing: true } })).facts.at(-1), 'no inspection record');
+  assert.deepEqual((await read({ off: ['daksh', 'dhruv'] })).closed, ['the receipt', 'the inspection'], 'nobody was there to open them');
 });

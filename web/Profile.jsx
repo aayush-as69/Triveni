@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { StopButton } from './buttons.jsx';
 import { portrait } from './team/Stage.jsx';
 
 const PERSONALITY = {
@@ -16,10 +17,12 @@ const PERSONALITY = {
 export function Profile({ desk, id, onClose, act }) {
   const dialog = useRef(null);
   useEffect(() => {
+    const opener = document.activeElement;
     dialog.current.showModal();
+    // The agent can go away while its profile is open, so focus is handed back by hand.
+    return () => (opener.isConnected ? opener : document.querySelector('main > section:not([hidden])')).focus({ preventScroll: true });
   }, []);
   const agent = desk.agents.find((a) => a.id === id);
-  if (!agent) return null;
 
   const selection = desk.selections.findLast((s) => s.candidates.find((c) => c.id === id)?.skills.includes(s.query.skill));
   const ruledOut = selection?.excluded.find((e) => e.id === id);
@@ -37,7 +40,7 @@ export function Profile({ desk, id, onClose, act }) {
       <div>
         <div className="profile-actions">
           <button type="button" onClick={() => dialog.current.close()}>Close</button>
-          {desk.busy && <button type="button" className="stop" onClick={() => act('stop')}>Stop job</button>}
+          {desk.busy && <StopButton act={act} />}
         </div>
         <div className="profile-head">
           {portrait(id) && <img src={portrait(id)} alt="" width="104" height="104" />}
@@ -67,8 +70,8 @@ export function Profile({ desk, id, onClose, act }) {
         <p>{choice}</p>
         <h3>Latest decision</h3>
         <p>{latest ? `${latest.action}. ${latest.reason}` : 'No action yet.'}</p>
-        {agent.role !== 'requester' && agent.role !== 'account' && (
-          <label className="check"><input type="checkbox" checked={agent.available} disabled={desk.busy} onChange={(e) => act('availability', { id, available: e.target.checked })} /> Available for work</label>
+        {id in desk.switches && (
+          <label className="check"><input type="checkbox" checked={desk.switches[id]} disabled={desk.busy} onChange={(e) => act('availability', { id, available: e.target.checked })} /> {desk.exercise ? 'Available for your own checks' : 'Available for work'}</label>
         )}
       </div>
     </dialog>

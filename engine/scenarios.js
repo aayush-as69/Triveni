@@ -175,7 +175,7 @@ export const SCENARIOS = {
       const { recommendation } = job.outcome;
       const cause = job.replay?.cause;
       const nextId = job.replay?.after.winnerId;
-      const { failure } = network.ledger.rules;
+      const { failure, min } = network.ledger.rules;
       return {
         response: cause && !cause.ok
           ? `Sakshi reopened the originals and found ${cause.expectedUnits} usable units, so the ${rupees(cause.claim.eligiblePaise)} claim was rejected. Disha searched again and chose ${nameOf(network, second?.winnerId)}.`
@@ -186,7 +186,7 @@ export const SCENARIOS = {
         checks: [
           check('Tej won discovery on its record', 'tej', first?.winnerId),
           check('Tej claimed', 800_000, cause?.claim.eligiblePaise),
-          check('Tej’s score after the failure', 80 - failure, scoreOf(network, 'tej')),
+          check('Tej’s score after the failure', Math.max(min, 80 - failure), scoreOf(network, 'tej')),
           check('Replacement worker', 'daksh', second?.winnerId),
           check('Daksh’s score after recovery', 75, scoreOf(network, 'daksh')),
           check('Eligible amount', 560_000, recommendation?.eligiblePaise),

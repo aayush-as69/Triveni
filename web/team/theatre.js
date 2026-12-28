@@ -10,6 +10,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import gsap from 'gsap';
 import { Actor } from './actor.js';
+import { steadilySlow } from './pace.js';
 import { EYE, spotFor, toScreen, viewFor } from './places.js';
 
 const MODELS = import.meta.glob('./models/*.glb', { query: '?url', import: 'default', eager: true });
@@ -84,13 +85,26 @@ export class Theatre {
     scene.add(floor);
   }
 
-  /** Loads the shared movements and props, then the characters asked for. */
+  /** Loads characters, and with the first of them the movements, fabrics and props they share. */
   async load(ids) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const fetchModel = (name) => loader.loadAsync(MODELS[`./models/${name}.glb`]);
+    const fetchModel = async (name) => loader.loadAsync(MODELS[`./models/${name}.glb`]);
+    const [models] = await Promise.all([Promise.all(ids.map(fetchModel)), this.moves ?? this.share(fetchModel)]);
+    ids.forEach((id, k) => {
+      const actor = new Actor(id, this.dress(models[k].scene), this.moves, { still: this.still });
+      actor.root.visible = false;
+      actor.root.add(contactShadow());
+      this.actors.set(id, actor);
+      this.scene.add(actor.root);
+    });
+    if (this.team && ids.some((id) => this.team.places[id])) this.show(this.team, { jump: true }); // somebody was already expected
+  }
+
+  async share(fetchModel) {
     const textures = new TextureLoader();
     const fetchFabric = async ([path, url]) => [path.match(/(\w+)\.png$/)[1], await textures.loadAsync(url)];
-    const [moves, props, fabrics, ...models] = await Promise.all([fetchModel('moves'), fetchModel('props'), Promise.all(Object.entries(FABRICS).map(fetchFabric)), ...ids.map(fetchModel)]);
+    const [moves, props, fabrics] = await Promise.all([fetchModel('moves'), fetchModel('props'), Promise.all(Object.entries(FABRICS).map(fetchFabric))]);
+    this.moves = moves.animations;
     this.fabric = Object.fromEntries(fabrics);
     for (const texture of Object.values(this.fabric)) Object.assign(texture, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, colorSpace: NoColorSpace });
     this.surfaces = {};
@@ -98,13 +112,6 @@ export class Theatre {
     this.props.crate.visible = false;
     this.scene.add(this.props.crate);
     this.units = Array.from({ length: 10 }, (_, k) => this.props.crate.getObjectByName(`unit${k + 1}`));
-    ids.forEach((id, k) => {
-      const actor = new Actor(id, this.dress(models[k].scene), moves.animations, { still: this.still });
-      actor.root.visible = false;
-      actor.root.add(contactShadow());
-      this.actors.set(id, actor);
-      this.scene.add(actor.root);
-    });
   }
 
   /** Swaps the plain exported materials for ones that look like skin, wool and paper. */
@@ -134,7 +141,6 @@ export class Theatre {
   }
 
   resize(width, height) {
-    if (!width || !height) return;
     this.view = viewFor(width, height);
     this.changed = true;
     this.renderer.setSize(width, height, false);
@@ -156,7 +162,8 @@ export class Theatre {
     const { spread } = this.view;
     const spots = Object.fromEntries(Object.entries(team.places).map(([id, place]) => [id, spotFor(place, spread)]));
     this.spots = spots;
-    const passing = !jump && !this.still && team.handover && team.handover.key !== before?.handover?.key && spots[team.handover.from] && spots[team.handover.to];
+    const { handover } = team;
+    const passing = !jump && !this.still && handover && handover.key !== before?.handover?.key && [handover.from, handover.to].every((id) => spots[id] && this.actors.has(id));
 
     for (const [id, actor] of this.actors) {
       const place = spots[id];
@@ -170,12 +177,12 @@ export class Theatre {
       else if (!actor.root.visible) actor.placeAt(Math.sign(place.x || 1) * (spread + 2.4), place.z - 0.4, facing); // comes in from the side
       actor.root.visible = true;
       actor.leaving = false;
-      if (!jump && !(passing && [team.handover.from, team.handover.to].includes(id))) actor.walkTo(place.x + (team.step[id] ?? 0), place.z, facing);
+      if (!jump && !(passing && [handover.from, handover.to].includes(id))) actor.walkTo(place.x + (team.step[id] ?? 0), place.z, facing);
       actor.lookAt(this.pointFor(team.looks?.[id]));
     }
 
     this.showGoods(team.goods);
-    if (passing) this.handOver(team.handover);
+    if (passing) this.handOver(handover);
     else this.givePaperTo(team.paper);
     const writer = this.actors.get(Object.keys(team.moods).find((id) => team.moods[id] === 'write'));
     this.props.clipboard.visible = this.props.pencil.visible = Boolean(writer);
@@ -312,14 +319,15 @@ export class Theatre {
   keepUp(passed, now) {
     if (passed < 0.05 || now < this.warm) this.late = [];
     else this.late.push(passed);
-    if (this.still || this.late.length < 4 || this.late.reduce((a, b) => a + b) < 1.2) return;
+    const slow = steadilySlow(this.late);
+    if (this.still || !slow) return;
     this.late = [];
     if (this.renderer.getPixelRatio() > 1) {
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(this.view.width, this.view.height, false);
     } else if (this.sun.castShadow) {
       this.sun.castShadow = false;
-    } else if (passed > 0.12) {
+    } else if (slow > 0.12) {
       this.still = true;
       for (const actor of this.actors.values()) actor.still = true;
       this.show(this.team, { jump: true });
@@ -342,6 +350,7 @@ export class Theatre {
     gsap.killTweensOf(this.aim);
     for (const { root } of this.actors.values()) gsap.killTweensOf([root.position, root.rotation]);
     this.renderer.dispose();
+    this.renderer.forceContextLoss(); // gives the memory back at once
   }
 }
 
