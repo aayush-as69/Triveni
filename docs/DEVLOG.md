@@ -153,6 +153,45 @@ Checks on the finished page, 05:30 to 06:00:
 - The demo video was made again. This computer has no graphics card, so the real app was filmed frame by frame.
 - Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
 
+## The third audit, 28 December 2026, from 07:13
+
+Aayush supplied a third audit, of the team version that had gone to `main` at 06:01 (commit `171883b`). It lists 13 findings, and one more that applies only to hosting. It does not say who wrote it. Claude first reproduced the faults it describes on that version, all but a browser check that timed out for the auditor. They were real.
+
+| Finding | What was wrong | Outcome |
+| --- | --- | --- |
+| H1 | A link straight to Evidence or Trust replay left the whole page blank on a browser with 3D graphics | Fixed. The 3D part starts only once the stage has a size, and if it ever breaks, still pictures take over |
+| H2 | After a test scenario, the next ordinary check ran in the test's network. Tej got the job, and the page still said "Everyone was honest" | Fixed. Your own checks and each test have separate networks. **Run the next job** continues inside a test, only when asked |
+| H3 | "Please do not yet check…" ran the whole job and moved two scores | Fixed. The rule reads clause by clause, and also understands "not yet", "later" and "without checking" |
+| H4 | One slow answer held up Stop for 3.8 seconds | Fixed. Stop goes out at once. The server numbers its answers, and the page ignores any that arrive late |
+| M1 | A result listed all four records even when two were opened, and a missing reviewer was blamed on the records | Fixed. A job remembers what it opened, and work that is given back carries its reason |
+| M2 | A penalty above 80 failed a correct run on the command line | Fixed. The expected score stops at zero, as the real one does |
+| M3 | Every button press returned the whole history, 3 MB after 500 jobs | Fixed. 13 KB, however long the history |
+| M4 | On a phone, four profiles were out of reach, the records drawer had no Stop, and the result was hidden from a screen reader | Fixed, all three. The request box now says that it takes English |
+| M5 | All eleven 3D files loaded at once, on every tab, and the browser check of the picture was fragile | Fixed. The six regulars first, then the three from the tests, and nothing on a tab without the stage. Built files are cached |
+| M6 | A reset in another tab could leave profile buttons dead, and a link to a report did not open it | Fixed. A link to a report that is gone says so |
+| L1 | The tools for making the characters were not pinned | Fixed. `art/requirements.txt`. On this computer, a rebuild gives all eleven files byte for byte |
+| L2 | Any reading fault looked like a missing page | Fixed |
+| L3 | Unused names in the art scripts | Removed |
+| D1 | No accounts or separation for shared hosting | Not done. The build brief rules out logins and hosting. No other site can put the page in a frame any more |
+
+What else came up:
+
+- **Mistake: H1 was made the same night.** The change that gave the 3D stage and the still pictures one layout also took away the stage's first size. Every browser check opened the workspace first, or ran without 3D, so none of them noticed, and the version on GitHub had the fault from 06:01 until this fix. A check now opens and reloads every page directly, with 3D, with still poses and without either.
+- **Different from the audit's suggestion.** It would cancel a slow request when Stop is pressed. Numbering the answers covers that and every other late answer, with less code.
+- **Mistake: the team could freeze for good on a slow computer.** The page simplifies the picture when drawing is slow, and stops all movement as a last resort. One long gap, such as a hidden tab, counted as slowness. Found while filming, when everybody suddenly stood still. The usual time now decides, not the latest.
+- **A closed profile that came back.** Testing the fix for M6 showed that a profile closed by a reset would have opened again by itself as soon as the same test was run.
+- **Testing the tests.** Each fix was undone in a copy, 26 times in the engine and server and 18 times on the page. 24 and 14 were noticed at first. The checks that missed one were sharpened, and now all 44 are, as are the 54 from before.
+
+Checks after the fixes, 08:20 to 08:55:
+
+- From a fresh copy on Node 22.18.0 and again on 24.24.0: strict install, lint, 135 of 135 tests, all four scenario commands, build, and 30 of 30 browser checks in Chrome.
+- With the internet cut off: the tests, the bad-work attack and the browser checks still pass.
+- The browser checks also pass with the page slowed 6 times.
+- An accessibility scan (axe) found no violations in 126 states: 21 moments, at four widths, with the 3D team and with still pictures.
+- Every step in the rehearsal guide was carried out. A penalty of 5 now fails 17 tests.
+- The demo video was made again, because the page had changed.
+- Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
+
 ## Design choices
 
 - **The real job continues after the impersonation attempt.** Daksh therefore reaches 75 by the end. The report measures scores immediately around the attack and says so.
@@ -161,9 +200,10 @@ Checks on the finished page, 05:30 to 06:00:
 - **Penalty of 20.** At 5, the worker that failed would still win the next job.
 - **Scores are applied in order.** The prompt gave one formula over the totals, limited to 0 and 100 at the end. With that, an agent with 14 successes could fail and still show 100. Applying each outcome in turn gives the same numbers everywhere else in the demo.
 - **What counts as the same work.** For a worker, the same records. For a reviewer, the same records and the same claim, so catching Tej and then confirming Daksh are two pieces of work.
+- **A test has its own network.** Trust carries over between jobs in one network. That is the point of it, so a test that shares yours would change it.
 - **Stopping is easy, approving is exact.** A mistaken Stop costs a rerun. A mistaken approval could let unseen work through.
 
 ## People and AI
 
-- **Aayush** supplied the brief and plan (made with AI help), asked for the repository, created it on GitHub, brought in both audits, sent the priorities for the page redesign, and set the direction for the team: names, looks, personalities, sample lines and tagline. Anything he reviewed or changed outside this session is not recorded here.
+- **Aayush** supplied the brief and plan (made with AI help), asked for the repository, created it on GitHub, brought in all three audits, sent the priorities for the page redesign, and set the direction for the team: names, looks, personalities, sample lines and tagline. Anything he reviewed or changed outside this session is not recorded here.
 - **Claude** wrote the code, tests, characters, documents and recordings, and chose which audit suggestions to change or decline.

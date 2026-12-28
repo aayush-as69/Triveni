@@ -10,7 +10,7 @@ Built for Dumroo Hackathon 2026, Problem 2. Everything in it is fictional. It ne
 
 ## Run it
 
-Needs Node 24, or 22.18 and later. No API keys. No internet after `npm ci`.
+Needs Node 24 or newer, or Node 22 from 22.18 on. No API keys. No internet after `npm ci`.
 
 ```sh
 npm ci
@@ -27,10 +27,12 @@ Each scenario command prints what happened, runs its checks, writes `evidence/<n
 npm test                      # engine, server and page logic
 npm run lint
 npm run build && npm start    # production build on the same address
-npm run test:browser          # after a build, uses your installed Chrome or Edge
+npm run test:browser          # needs that build, and Chrome or Edge installed
 ```
 
 On the page, Disha asks whether to check the bill. **Start check** runs an honest job. **Test scenarios** sends in a bad agent. The team acts out what the engine does: who hires whom, who hands over the invoice, whose claim is refused and who takes over. They speak Hindi, with English underneath. **Trust replay** and **Evidence** have their own tabs.
+
+Write requests in English. The small classifier knows no other language, and asks again when it does not understand. After a test, **Run the next job** shows whom the network trusts now.
 
 If port 5173 is busy, set `PORT`. In PowerShell: `$env:PORT=3000; npm run dev`.
 
@@ -43,7 +45,7 @@ If port 5173 is busy, set `PORT`. In PowerShell: `$env:PORT=3000; npm run dev`.
 | GR-104 | 8 arrived |
 | QC-104 | 1 of those was damaged |
 
-Result: **₹5,600 eligible, ₹2,400 on hold** (₹1,600 missing, ₹800 damaged). Change Delivered to 9 and the answer becomes ₹6,400 and ₹1,600. Missing, conflicting or impossible records give "Needs review", no amount, and no score change. Every result lists the records it used.
+Result: **₹5,600 eligible, ₹2,400 on hold** (₹1,600 missing, ₹800 damaged). Change Delivered to 9 and the answer becomes ₹6,400 and ₹1,600. Missing, conflicting or impossible records give "Needs review", no amount, and no score change. Every result lists the records the agents really opened, and names those they did not.
 
 | Agent | Decides | Can read |
 | --- | --- | --- |
@@ -72,6 +74,7 @@ One loop in `engine/job.js` asks whichever agent holds the turn for one action, 
 | `case.js` | Source rules, all money arithmetic in whole paise, and the server's own judgement |
 | `agents.js` | Profiles and decision policies |
 | `intent.js` | The learned text classifier |
+| `refusal.js` | The rule that hears "do not check" and "not yet" |
 | `discovery.js` | Filter and rank partners |
 | `registry.js`, `messages.js` | Identities, signing, the single verification path |
 | `sources.js` | Permission check on every tool call |
@@ -92,7 +95,14 @@ The page only displays engine state. What happens on stage is a plain function o
 
 Without WebGL 2, still pictures take the same places. On a slow computer the picture gets simpler first, and the team stops moving only as a last resort. It also keeps still for anyone whose system asks for less motion.
 
-The characters were modelled and rigged in Blender by the Python scripts in `art/`, and saved as GLB files in `web/team/models`. Running Triveni needs neither Python nor Blender. To remake them: `python art/build.py`.
+The characters were modelled and rigged in Blender by the Python scripts in `art/`, and saved as GLB files in `web/team/models`. Running Triveni needs neither Python nor Blender. To remake them, with Python 3.13, Node and internet access:
+
+```sh
+pip install -r art/requirements.txt
+python art/build.py           # the characters, their movements and props
+python art/fabric.py          # the knit and weave textures
+node art/portraits.mjs        # the still pictures, needs Chrome
+```
 
 **Trust score.** Everyone starts at 50 per skill. A checked success adds 5 and a checked failure takes 20, applied in order and kept between 0 and 100. It is illustrative, not a probability. It is hard to cheat because:
 
@@ -105,11 +115,11 @@ The characters were modelled and rigged in Blender by the Python scripts in `art
 
 With a penalty of 5, Tej would still win the next job. See it with `node cli/run.js bad-work --failure-penalty=5`. One check fails, on purpose, and the result is saved to its own file.
 
-**What is learned and what is not.** Disha's request reader is a small TF-IDF nearest-neighbour classifier trained at startup on 27 original phrases in `intent-data.js`. Below 0.4 similarity it abstains and asks. It is a tiny demo model, not a language model. Every other decision is a deterministic rule, including two that sit in front of the classifier: a request that says not to check, or that names two invoices, gets a question instead of a job. No model decides an amount.
+**What is learned and what is not.** Disha's request reader is a small TF-IDF nearest-neighbour classifier trained at startup on 27 original phrases in `intent-data.js`. Below 0.4 similarity it abstains and asks. It is a tiny demo model, not a language model. Every other decision is a deterministic rule, including two that overrule the classifier: a request that says not to check, or not yet, and one that names two invoices get a question instead of a job, before any record is opened. No model decides an amount.
 
 **Human control.** "Pause before each handover" holds every message between agents except a plain acceptance. Stop ends any job or attack. It is checked before every action and after every agent answer, so a late answer adds no event, score or result. An agent that breaks, or stays silent for 10 seconds, also ends the job safely. Approving is stricter than stopping: the button names the step ("Hand off to Daksh") and releases only that one.
 
-**What is kept.** All state lives in memory. Another job keeps the history. An attack uses the sample records in a fresh network with new keys. Only its latest attempt is kept, so an old pass can never stand in for a stopped run. **Export evidence** downloads the full record of the current network, of your own last case and of each attack. Reset, or restarting the server, clears everything.
+**What is kept.** All state lives in memory. Your own checks share one network, so trust and history carry over from each to the next. Every attack runs the sample records in a fresh network with new keys, so it can never change your agents, scores, settings or history. Only its latest attempt is kept, so an old pass can never stand in for a stopped run. **Export evidence** downloads your network and that of each attack. Reset, or restarting the server, clears everything, in every open tab. What you type, and the penalty slider, belong to one tab only.
 
 ## Trust Replay, an extra feature
 
