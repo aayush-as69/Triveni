@@ -140,7 +140,7 @@ What went wrong on the way:
 - **Mistake: somebody could stand in the wrong place after a tab was hidden.** An agent sent off and called back before taking a step still made the first walk. Also found while filming. A test shows it, and nobody walks any more while the stage is out of sight.
 - **Mistake: a browser check that failed 4 times in 45.** It pressed Tab in the instant between a window resize and the team moving to its new place. It now waits for that, and passed 60 times in a row.
 
-Checks on the finished page, CHECKTIME:
+Checks on the finished page, 05:30 to 06:00:
 
 - From a fresh copy on Node 22.18.0 and again on 24.24.0: strict install, lint, 116 of 116 tests, all four scenario commands, build, and 19 of 19 browser checks in Chrome.
 - With the internet cut off: the tests, the bad-work attack and the browser checks still pass.
@@ -149,6 +149,7 @@ Checks on the finished page, CHECKTIME:
 - Every step of every run was measured at eleven screen sizes, 858 states in all. No names collide at the usual laptop, tablet and phone sizes. At 700 px wide, three pairs touch at the edges.
 - Testing the tests: of 31 broken rules, 30 were caught at first. Nothing proved that Skip ahead cannot approve a waiting handover. It could not, and now a test says so. Of 23 broken page behaviours, 18 were caught at first: five checks did not look closely enough at the new page. All gaps were closed, and all 54 are caught.
 - Every step in the rehearsal guide was carried out. A penalty of 5 now fails 15 tests.
+- Without any graphics card, the page drew only 2 pictures a second. It now gives up shadows, and then movement, within about five seconds and stays quick to use.
 - The demo video was made again. This computer has no graphics card, so the real app was filmed frame by frame.
 - Not tested: a computer with a graphics card, Windows, Safari, Firefox, a real phone, a screen reader.
 

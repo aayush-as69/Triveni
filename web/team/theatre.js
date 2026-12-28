@@ -51,7 +51,7 @@ export class Theatre {
     this.props = {};
     this.team = null;
     this.running = false;
-    this.slow = 0; // drawings in a row that took too long
+    this.late = []; // how long each drawing took, in seconds, while too many in a row are slow
     this.timer = new Timer();
     this.light();
   }
@@ -289,12 +289,13 @@ export class Theatre {
 
   start() {
     this.running = true;
+    this.warm = performance.now() + 1500; // the first drawings are always slow
     this.renderer.setAnimationLoop((now) => {
       this.timer.update(now);
       if (this.still && !this.changed) return; // nothing moves, so there is nothing to draw
       this.changed = false;
       const passed = this.timer.getDelta();
-      this.keepUp(passed);
+      this.keepUp(passed, now);
       this.update(Math.min(passed, 0.1));
       this.draw();
       this.onFrame?.();
@@ -304,14 +305,15 @@ export class Theatre {
   pause() {
     this.running = false;
     this.renderer.setAnimationLoop(null);
-    this.slow = 0;
+    this.late = [];
   }
 
   /** On a computer that cannot keep up: fewer pixels, then no long shadows, and poses without movement as a last resort. */
-  keepUp(passed) {
-    this.slow = passed > 0.05 ? this.slow + 1 : 0;
-    if (this.slow < 24 || this.still) return;
-    this.slow = 0;
+  keepUp(passed, now) {
+    if (passed < 0.05 || now < this.warm) this.late = [];
+    else this.late.push(passed);
+    if (this.still || this.late.length < 4 || this.late.reduce((a, b) => a + b) < 1.2) return;
+    this.late = [];
     if (this.renderer.getPixelRatio() > 1) {
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(this.view.width, this.view.height, false);
